@@ -536,8 +536,19 @@ func _test_throwing() -> void:
 		p.throw()
 		await _frames(120)
 		check(h.lot.gone.has(cup) and h.lot.out.is_empty(), "wherever it's thrown")
+	h.open()
+	var plate := _index_of(h, "dinner_plate")
+	p.carry.take(h._things[plate])
+	Game.progress.tools["axe"] = 0
+	Game.progress.hold("axe")
+	check(not p.carry.full(), "taking up a tool empties your hands")
+	Game.progress.hold("bare_hands")
+	if h._things.has(plate):
+		p.carry.take(h._things[plate])
 	site.queue_free()
 	await _frames(2)
+	check(h == null or not is_instance_valid(h), "the site's gone")
+	check(Game.city.lots[0].out.is_empty(), "and leaving puts back what you held")
 
 
 func _test_guns() -> void:

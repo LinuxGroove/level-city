@@ -94,6 +94,8 @@ func _on_progress() -> void:
 		wound = 0.0
 		_reloading = 0.0
 		_hit_in = -1.0
+		if carry.full() and not Rules.is_hands(Game.progress.tool()) and not carry.put_down():
+			carry.throw()    # A tool just bought needs a hand free.
 	hands.hold(Game.progress.held)
 
 

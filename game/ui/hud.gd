@@ -151,6 +151,8 @@ func _middle() -> void:
 	_place(_wind_bar, Control.PRESET_CENTER, Vector2(0, 26))
 	_rounds = SiteTheme.label("", 20)
 	_rounds.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_rounds.add_theme_constant_override("outline_size", 8)
+	_rounds.add_theme_color_override("font_outline_color", Color(0.1, 0.12, 0.18, 0.9))
 	_place(_rounds, Control.PRESET_BOTTOM_RIGHT, Vector2(-26, -26))
 	_chain = SiteTheme.label("", 22)
 	_chain.add_theme_constant_override("outline_size", 6)

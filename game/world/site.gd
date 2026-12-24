@@ -83,6 +83,9 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if not empty:
 		Game.playing = false
+		# Anything still in your hands or in the air goes back where it was.
+		for h in houses:
+			h.lot.out.clear()
 		Game.save_game()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
