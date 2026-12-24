@@ -1,0 +1,550 @@
+class_name House
+extends Node3D
+## One house in the world. From a distance it's a single mesh with a box
+## round it. Open it (when the player gets close) and every panel and every
+## thing inside becomes something you can hit; close it and only what's
+## changed is kept, in its Lot.
+
+signal fell(house: House, result: Dictionary)
+signal warned(house: House, seconds: float)
+
+const COUNTDOWN := 6.0
+## The share of a panel's damage a wall that holds nothing up takes.
+const LIGHT_PANEL := 0.4
+const GLASS := {"id": "window_glass", "name": "Window glass", "material": "glass", "class": "any", "strength": 0, "integrity": 4,
+	"value": 0, "district": 0, "building": false}
+const ROOM_COLOURS := ["plaster", "plaster_blue", "plaster_green", "plaster_rose"]
+## Shelves you can reach into, so what's on them can be hit: boxes as
+## [size, middle].
+const HOLLOW := {
+	"bookcase": [[Vector3(1.24, 2.16, 0.05), Vector3(0, 1.08, -0.15)], [Vector3(0.06, 2.16, 0.36), Vector3(-0.59, 1.08, 0)],
+		[Vector3(0.06, 2.16, 0.36), Vector3(0.59, 1.08, 0)], [Vector3(1.24, 0.13, 0.36), Vector3(0, 0.07, 0)],
+		[Vector3(1.24, 0.05, 0.36), Vector3(0, 0.645, 0)], [Vector3(1.24, 0.05, 0.36), Vector3(0, 0.965, 0)],
+		[Vector3(1.24, 0.05, 0.36), Vector3(0, 1.295, 0)], [Vector3(1.24, 0.05, 0.36), Vector3(0, 1.625, 0)],
+		[Vector3(1.24, 0.06, 0.36), Vector3(0, 2.13, 0)]],
+	"dining_table": [[Vector3(2.56, 0.12, 0.99), Vector3(0, 0.67, 0)], [Vector3(0.2, 0.62, 0.8), Vector3(-0.95, 0.31, 0)],
+		[Vector3(0.2, 0.62, 0.8), Vector3(0.95, 0.31, 0)]],
+	"dead_tree": [[Vector3(0.45, 4.2, 0.45), Vector3(0, 2.1, 0)]],
+}
+
+static var _far := {}
+
+var lot: Lot
+var structure: Structure
+var debris: Debris
+var is_open := false
+var falling := false
+var _far_mesh: MeshInstance3D
+var _far_body: StaticBody3D
+var _inside: Node3D
+var _panels := {}          ## Panel index: its StaticBody3D.
+var _things := {}          ## Thing index: its StaticBody3D.
+var _hp := {}              ## "p3" or "t12": damage it can still take.
+var _garden: Garden
+
+
+static func make(p_lot: Lot, at: Transform3D, p_debris: Debris) -> House:
+	var h := House.new()
+	h.lot = p_lot
+	h.structure = Structure.new(p_lot)
+	h.transform = at
+	h.debris = p_debris
+	h.name = "House%d" % p_lot.number
+	return h
+
+
+func _ready() -> void:
+	_far_mesh = MeshInstance3D.new()
+	add_child(_far_mesh)
+	_far_body = StaticBody3D.new()
+	_far_body.collision_layer = Layers.WORLD
+	_far_body.collision_mask = 0
+	Kit.box_shape(_far_body, Vector3(8.0, 9.0, 12.0), Vector3(0, 4.5, 0))
+	add_child(_far_body)
+	_garden = Garden.make(lot)
+	add_child(_garden)
+	_show_far()
+
+
+func open() -> void:
+	if is_open or lot.down:
+		return
+	is_open = true
+	_far_mesh.visible = false
+	_body_on(_far_body, false)
+	_inside = Node3D.new()
+	add_child(_inside)
+	var plan := lot.get_plan()
+	for i in plan.panels.size():
+		if not lot.walls_gone.has(i):
+			_add_panel(i)
+	for i in plan.things.size():
+		if not lot.gone.has(i):
+			_add_thing(i)
+	_add_stairs()
+	_add_light()
+
+
+func close() -> void:
+	if not is_open or falling:
+		return
+	is_open = false
+	_inside.queue_free()
+	_inside = null
+	_panels.clear()
+	_things.clear()
+	_hp.clear()
+	_show_far()
+
+
+## Where to stand to be well clear of it, in the world.
+func safe_spot() -> Vector3:
+	return global_transform * Vector3(0, 0.1, 12.5)
+
+
+func contains(point: Vector3, margin := 0.0) -> bool:
+	var p := to_local(point)
+	return absf(p.x) < HousePlan.HALF_W + margin and absf(p.z) < HousePlan.HALF_D + margin and p.y < 11.0
+
+
+## The catalogue row for something the player hit, or {}.
+func row_of(body: Node) -> Dictionary:
+	if body.has_meta("thing"):
+		return Catalog.thing(lot.plan.things[body.get_meta("thing")].id)
+	if body.has_meta("panel"):
+		var i: int = body.get_meta("panel")
+		if lot.plan.panels[i].kind == "window" and not lot.glass_gone.has(i):
+			return GLASS
+		return lot.building
+	return {}
+
+
+## What the tag calls it.
+func name_of(body: Node) -> String:
+	if body.has_meta("panel"):
+		var p: Dictionary = lot.plan.panels[body.get_meta("panel")]
+		if row_of(body) == GLASS:
+			return GLASS.name
+		if p.kind in ["floor", "roof"]:
+			return "Comes down with the house"
+		return "Load-bearing wall" if p.support else "Outer wall" if p.kind != "doorway" else "Door frame"
+	return row_of(body).get("name", "")
+
+
+## The middle of a thing, in the world.
+func middle_of(body: Node3D) -> Vector3:
+	return body.global_transform * _middle(lot.plan.things[body.get_meta("thing")].id)
+
+
+func can_hit(body: Node) -> bool:
+	return body.has_meta("thing") or lot.plan.panels[body.get_meta("panel")].kind not in ["floor", "roof"]
+
+
+## How much of it is left, 0 to 1.
+func health(body: Node) -> float:
+	var full := _full_hp(body)
+	return _hp.get(_key(body), full) / full
+
+
+## Hits it. Returns true if that broke it.
+func hit(body: Node, damage: float, from: Vector3, at: Vector3, shot := false) -> bool:
+	var key := _key(body)
+	var left: float = _hp.get(key, _full_hp(body)) - damage
+	_hp[key] = left
+	var row := row_of(body)
+	Fx.at.play(Fx.sound_for(row.material), at, -2.0 if left <= 0.0 else -8.0)
+	if left > 0.0:
+		_shake(body)
+		Fx.at.dust(at, 0.35)
+		return false
+	if body.has_meta("thing"):
+		_break_thing(body.get_meta("thing"), from, shot)
+	else:
+		_break_panel(body.get_meta("panel"), from)
+	return true
+
+
+func _key(body: Node) -> String:
+	if body.has_meta("thing"):
+		return "t%d" % body.get_meta("thing")
+	return ("g%d" if row_of(body) == GLASS else "p%d") % body.get_meta("panel")
+
+
+func _full_hp(body: Node) -> float:
+	if body.has_meta("thing") or row_of(body) == GLASS:
+		return row_of(body).integrity
+	return structure.panel_integrity() * (1.0 if lot.plan.panels[body.get_meta("panel")].support else LIGHT_PANEL)
+
+
+func _break_thing(i: int, from: Vector3, shot := false) -> void:
+	var t: Dictionary = lot.plan.things[i]
+	var row := Catalog.thing(t.id)
+	var body: StaticBody3D = _things[i]
+	var x: Transform3D = body.global_transform
+	_things.erase(i)
+	body.queue_free()
+	var mid := x * _middle(t.id)
+	if t.id == "room_wall":
+		var skin := Mats.of(_wall_colour(t.storey))
+		debris.burst(Kit.pieces("panel"), x * Transform3D(Basis.from_scale(Vector3(1, 1, 0.5)), Vector3(0, 0, 0.05)), from, 2.2, {"OUT": skin, "IN": skin})
+		Fx.at.dust(mid, 1.6, Color("d8cdb8"))
+	else:
+		debris.burst(Kit.pieces(t.id), x, from, 2.6)
+		Fx.at.dust(mid, clampf(_size(t.id).length() * 0.45, 0.25, 1.2))
+	var r := Game.broke(lot, i, shot)
+	Fx.at.money(mid, r.paid, r.clean, r.chain)
+	Fx.at.play("money", mid, -12.0, 0.9 + 0.35 * (r.chain - 1.0))
+	for k: int in _things.keys():
+		if lot.plan.things[k].on == i:
+			_drop(k)
+
+
+## What stood on something that broke falls to the floor, and breaks if you
+## could have broken it.
+func _drop(i: int) -> void:
+	var body: StaticBody3D = _things[i]
+	var to := _floor_spot(i)
+	var fall: float = maxf(0.05, body.position.y - to.origin.y)
+	var t := body.create_tween()
+	t.tween_property(body, "position:y", to.origin.y, sqrt(2.0 * fall / 9.8)).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	t.tween_callback(func():
+		if not _things.has(i):
+			return
+		var row := Catalog.thing(lot.plan.things[i].id)
+		Fx.at.play(Fx.sound_for(row.material), body.global_position, -6.0)
+		if Game.progress.owned_tool_for(row) != "" and row.integrity <= 60.0 * maxf(fall, 0.4):
+			_break_thing(i, body.global_position + Vector3.UP)
+		else:
+			for k: int in _things.keys():
+				if lot.plan.things[k].on == i:
+					_drop(k))
+
+
+func _floor_spot(i: int) -> Transform3D:
+	var t: Dictionary = lot.plan.things[i]
+	var x: Transform3D = t.xform
+	x.origin.y = t.storey * HousePlan.STOREY
+	return x
+
+
+func _break_panel(i: int, from: Vector3) -> void:
+	var p: Dictionary = lot.plan.panels[i]
+	var body: StaticBody3D = _panels[i]
+	var mid := body.global_transform * Vector3(0, 1.5, -0.1)
+	if p.kind == "window" and not lot.glass_gone.has(i):
+		lot.glass_gone[i] = true
+		body.queue_free()
+		_panels.erase(i)
+		_add_panel(i)
+		debris.burst(Kit.pieces("wine_glass") + Kit.pieces("wine_glass"), body.global_transform * Transform3D(Basis.from_scale(Vector3.ONE * 3.0), Vector3(0, 1.2, -0.1)), from, 2.0)
+		Fx.at.play("glass", mid, 0.0)
+		return
+	lot.walls_gone[i] = true
+	_panels.erase(i)
+	body.queue_free()
+	_scatter(p, body.global_transform, from, 2.4)
+	Fx.at.dust(mid, 1.9, Color("c9b09a"))
+	Fx.at.play("brick", mid, 2.0, 0.8)
+	Game.bump_chain()
+	if p.support and structure.falls() and not falling:
+		_start_fall()
+
+
+## Takes a wall out whole, glass and all.
+func take_out(i: int) -> void:
+	if lot.plan.panels[i].kind == "window" and not lot.glass_gone.has(i):
+		_break_panel(i, global_position)
+	_break_panel(i, global_position)
+
+
+func _scatter(p: Dictionary, x: Transform3D, from: Vector3, push: float, share := 1.0) -> void:
+	if p.kind == "doorway":
+		return
+	var pieces := "panel"
+	if p.kind == "window":
+		pieces = "panel_window_wide" if p.width > 2.0 else "panel_window"
+	elif p.kind == "door":
+		pieces = "panel_door"
+	var out := "MI_WhiteBrick" if p.model.begins_with("White") or p.model == "DoorFrame_Trim" else "MI_RedBrick_Pale" if lot.plan.family.has("pale") else "MI_RedBrick"
+	debris.burst(Kit.pieces(pieces), x, from, push, {"OUT": Mats.of(out), "IN": Mats.of("MI_InteriorWall")}, share)
+
+
+# --- Coming down -------------------------------------------------------------
+
+func _start_fall() -> void:
+	falling = true
+	warned.emit(self, COUNTDOWN)
+	Fx.at.play("wood", global_position + Vector3.UP * 3, 4.0, 0.5)
+	var t := create_tween()
+	for i in 5:
+		t.tween_interval(COUNTDOWN / 5.0)
+		t.tween_callback(func():
+			Fx.at.play("wood", global_position + Vector3(randf_range(-3, 3), 4, randf_range(-4, 4)), 2.0, 0.55)
+			Fx.at.dust(global_transform * Vector3(randf_range(-3, 3), 2.9, randf_range(-5, 5)), 1.5)
+			_shake(_inside))
+	t.tween_callback(_fall)
+
+
+## Straight down, now.
+func _fall() -> void:
+	var result := Game.collapsed(lot)
+	var lean := structure.lean()
+	# Street level goes first.
+	for i: int in _panels:
+		var p: Dictionary = lot.plan.panels[i]
+		if p.support:
+			_scatter(p, _panels[i].global_transform, global_position + Vector3.UP * 2.0, 3.5, 0.45)
+			_panels[i].visible = false
+	for b: Node in _inside.get_children():
+		if b is CollisionObject3D:
+			_body_on(b, false)
+	for i: int in _things:
+		if lot.plan.things[i].storey == 0:
+			_things[i].visible = false
+	for k in 5:
+		Fx.at.dust(global_transform * Vector3(randf_range(-4, 4), 1.0, randf_range(-6, 6)), 5.0, Color("cdbda8"))
+	Fx.at.play("collapse", global_position, 8.0, 0.6)
+	var axis := Vector3.UP.cross(lean)
+	var t := create_tween()
+	t.set_parallel()
+	t.tween_property(_inside, "position:y", -5.4, 1.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	if axis.length() > 0.1:
+		var tilt := func(a: float): _inside.basis = Basis(axis.normalized(), a)
+		t.tween_method(tilt, 0.0, 0.24, 1.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	t.chain().tween_callback(func():
+		var n := 0
+		for i: int in _panels:
+			var p: Dictionary = lot.plan.panels[i]
+			if _panels[i].visible and p.kind in ["wall", "window"]:
+				n += 1
+				_scatter(p, _panels[i].global_transform, global_position + Vector3(0, 0.5, 0), 4.5, 0.6)
+		for k in 7:
+			Fx.at.dust(global_transform * Vector3(randf_range(-5, 5), randf_range(0.5, 3.0), randf_range(-7, 7)), 7.0, Color("cdbda8"))
+		for k in 4:
+			Fx.at.play("collapse", global_position + Vector3(randf_range(-4, 4), 1, randf_range(-5, 5)), 8.0, 0.55 + 0.1 * k)
+		_inside.queue_free()
+		_inside = null
+		_panels.clear()
+		_things.clear()
+		is_open = false
+		falling = false
+		lot.cleared_at = Game.progress.played
+		_show_far()
+		fell.emit(self, result))
+
+
+# --- Building it -------------------------------------------------------------
+
+func _show_far() -> void:
+	_far_mesh.visible = not lot.down
+	_body_on(_far_body, not lot.down)
+	_garden.refresh()
+	if lot.down:
+		return
+	var plan := lot.get_plan()
+	var key := "%s|%s" % [HousePlan.FAMILIES.find(plan.family), plan.mirror]
+	var worn := not (lot.walls_gone.is_empty() and lot.glass_gone.is_empty())
+	if worn or not _far.has(key):
+		var parts := []
+		for i in plan.panels.size():
+			var p: Dictionary = plan.panels[i]
+			if lot.walls_gone.has(i) or p.kind == "doorway":
+				continue
+			var m := Kit.open_window(p.model) if lot.glass_gone.has(i) else Kit.city(p.model)
+			parts.append([m, p.xform])
+		var mesh := _tinted(Kit.merged(parts), plan)
+		if worn:
+			_far_mesh.mesh = mesh
+			return
+		_far[key] = mesh
+	_far_mesh.mesh = _far[key]
+
+
+static func _tinted(mesh: ArrayMesh, plan: HousePlan) -> ArrayMesh:
+	if plan.family.has("pale"):
+		for i in mesh.get_surface_count():
+			if mesh.surface_get_material(i) == Mats.of("MI_RedBrick"):
+				mesh.surface_set_material(i, Mats.of("MI_RedBrick_Pale"))
+	return mesh
+
+
+func _body(x: Transform3D, layer: int) -> StaticBody3D:
+	var b := StaticBody3D.new()
+	b.collision_layer = layer
+	b.collision_mask = 0
+	b.transform = x
+	b.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	return b
+
+
+func _show(parent: Node3D, mesh: Mesh, at := Transform3D.IDENTITY) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.transform = at
+	parent.add_child(mi)
+	return mi
+
+
+func _add_panel(i: int) -> void:
+	var p: Dictionary = lot.plan.panels[i]
+	var b := _body(p.xform, Layers.STRUCTURE)
+	b.set_meta("panel", i)
+	b.set_meta("house", self)
+	_panels[i] = b
+	match p.kind:
+		"window":
+			var w := HousePlan.window_boxes(p.model)
+			var mi := _show(b, Kit.open_window(p.model))
+			_pale(mi)
+			if not lot.glass_gone.has(i):
+				_show(b, Kit.pane(p.model))
+				Kit.box_shape(b, Vector3(p.width, 3, 0.2), Vector3(0, 1.5, -0.1))
+			else:
+				for q: Array in w.boxes:
+					Kit.box_shape(b, Vector3(q[2] - q[0], q[3] - q[1], 0.2), Vector3((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, -0.1))
+		"door":
+			_pale(_show(b, Kit.city(p.model)))
+			for s: float in [-1.0, 1.0]:
+				Kit.box_shape(b, Vector3(0.42, 3, 0.2), Vector3(s * 0.79, 1.5, -0.1))
+			Kit.box_shape(b, Vector3(1.2, 0.8, 0.2), Vector3(0, 2.6, -0.1))
+		"doorway":
+			var ends := _ends(p.xform)
+			for s: float in [-1.0, 1.0]:
+				var out := ends.y if s > 0.0 else -ends.x
+				_show(b, Kit.box_mesh(Vector3(out - 0.58, 3, 0.1), _wall_colour(p.storey)), Transform3D(Basis.IDENTITY, Vector3(s * (out + 0.58) / 2, 1.5, 0)))
+				_show(b, Kit.box_mesh(Vector3(0.08, 2.28, 0.15), "skirting"), Transform3D(Basis.IDENTITY, Vector3(s * 0.57, 1.14, 0)))
+				Kit.box_shape(b, Vector3(0.45, 3, 0.12), Vector3(s * 0.775, 1.5, 0))
+			_show(b, Kit.box_mesh(Vector3(1.16, 0.72, 0.1), _wall_colour(p.storey)), Transform3D(Basis.IDENTITY, Vector3(0, 2.64, 0)))
+			_show(b, Kit.box_mesh(Vector3(1.22, 0.08, 0.15), "skirting"), Transform3D(Basis.IDENTITY, Vector3(0, 2.27, 0)))
+			Kit.box_shape(b, Vector3(1.16, 0.75, 0.12), Vector3(0, 2.62, 0))
+		"floor":
+			b.collision_layer = Layers.WORLD | Layers.STRUCTURE
+			_show(b, Kit.city(p.model))
+			Kit.box_shape(b, Vector3(p.width, 0.1, p.width), Vector3(0, -0.05, 0))
+		"roof":
+			_pale(_show(b, Kit.city(p.model)))
+			if p.model == "Roof_4x4":
+				Kit.box_shape(b, Vector3(4, 0.1, 4), Vector3(0, -0.25, 0))
+			else:
+				Kit.box_shape(b, Vector3(2, 0.1, 3.6), Vector3(0, 1.5, -1.0), Basis(Vector3.RIGHT, -atan2(3.0, 2.0)))
+		_:
+			_pale(_show(b, Kit.city(p.model)))
+			Kit.box_shape(b, Vector3(p.width, 3, 0.2), Vector3(0, 1.5, -0.1))
+	_inside.add_child(b)
+
+
+func _pale(mi: MeshInstance3D) -> void:
+	if lot.plan.family.has("pale"):
+		for s in mi.mesh.get_surface_count():
+			if mi.mesh.surface_get_material(s) == Mats.of("MI_RedBrick"):
+				mi.set_surface_override_material(s, Mats.of("MI_RedBrick_Pale"))
+
+
+func _wall_colour(storey: int) -> String:
+	return ROOM_COLOURS[(lot.index + storey) % ROOM_COLOURS.size()]
+
+
+## Where a room wall's two ends are along it: short of 1 m where it meets an
+## outer wall, so it doesn't come out the other side.
+static func _ends(x: Transform3D) -> Vector2:
+	var out := Vector2(-1, 1)
+	for s: float in [-1.0, 1.0]:
+		var p := x * Vector3(s, 0, 0)
+		if absf(p.x) > HousePlan.HALF_W - 0.05 or absf(p.z) > HousePlan.HALF_D - 0.05:
+			out[0 if s < 0.0 else 1] = s * 0.81
+	return out
+
+
+func _add_thing(i: int) -> void:
+	var t: Dictionary = lot.plan.things[i]
+	var x: Transform3D = _floor_spot(i) if t.on >= 0 and lot.gone.has(t.on) else t.xform
+	var b := _body(x, Layers.THINGS)
+	b.set_meta("thing", i)
+	b.set_meta("house", self)
+	_things[i] = b
+	if t.id == "room_wall":
+		var ends := _ends(x)
+		var wide := ends.y - ends.x
+		var mid := (ends.x + ends.y) / 2
+		_show(b, Kit.box_mesh(Vector3(wide, 3, 0.1), _wall_colour(t.storey)), Transform3D(Basis.IDENTITY, Vector3(mid, 1.5, 0)))
+		_show(b, Kit.box_mesh(Vector3(wide, 0.12, 0.13), "skirting"), Transform3D(Basis.IDENTITY, Vector3(mid, 0.06, 0)))
+		Kit.box_shape(b, Vector3(2, 3, 0.1), Vector3(0, 1.5, 0))
+	else:
+		_show(b, Kit.thing(t.id))
+		if HOLLOW.has(t.id):
+			for q: Array in HOLLOW[t.id]:
+				Kit.box_shape(b, q[0], q[1])
+		else:
+			Kit.box_shape(b, _size(t.id).max(Vector3.ONE * 0.05), _middle(t.id))
+	_inside.add_child(b)
+
+
+## Daylight indoors: a reflection probe keeps the sky off the walls, and soft
+## lamps stand in for what comes through the windows.
+func _add_light() -> void:
+	var probe := ReflectionProbe.new()
+	probe.size = Vector3(8.0, 9.0, 12.0)
+	probe.position = Vector3(0, 4.45, 0)
+	probe.origin_offset = Vector3(0, -2.6, 1.0)
+	probe.interior = true
+	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+	probe.ambient_color = Color("d8c8ae")
+	probe.ambient_color_energy = 0.5
+	probe.intensity = 0.6
+	_inside.add_child(probe)
+	for storey in 2:
+		for z: float in [-4.0, 0.0, 4.0]:
+			var o := OmniLight3D.new()
+			o.position = Vector3(0, storey * HousePlan.STOREY + 2.3, z)
+			o.omni_range = 5.5
+			o.light_energy = 0.55
+			o.light_color = Color("ffe9c8")
+			o.light_specular = 0.0
+			_inside.add_child(o)
+
+
+## A flight along the middle room, up to the landing.
+func _add_stairs() -> void:
+	var b := _body(Transform3D(Basis.from_scale(Vector3(lot.plan.mirror, 1, 1)), Vector3.ZERO), Layers.WORLD)
+	b.transform.basis = Basis.IDENTITY
+	var m := lot.plan.mirror
+	const STEPS := 16
+	const RUN := 3.6
+	for i in STEPS:
+		var h := HousePlan.STOREY * (i + 1) / STEPS
+		var x := 3.75 - RUN * (i + 0.5) / STEPS
+		_show(b, Kit.box_mesh(Vector3(RUN / STEPS + 0.03, 0.05, 1.06), "wood"), Transform3D(Basis.IDENTITY, Vector3(x * m, h - 0.025, -1.4)))
+		_show(b, Kit.box_mesh(Vector3(0.03, HousePlan.STOREY / STEPS, 1.0), "skirting"), Transform3D(Basis.IDENTITY, Vector3((x + RUN / STEPS / 2) * m, h - HousePlan.STOREY / STEPS / 2, -1.4)))
+	var length := Vector2(RUN, HousePlan.STOREY).length()
+	var slope := atan2(HousePlan.STOREY, RUN)
+	for s: float in [-0.52, 0.52]:
+		_show(b, Kit.box_mesh(Vector3(length, 0.34, 0.05), "woodDark"), Transform3D(Basis(Vector3.FORWARD, slope * m), Vector3(1.95 * m, 1.42, -1.4 + s)))
+	Kit.box_shape(b, Vector3(length + 0.1, 0.1, 1.05), Vector3(1.95 * m, 1.5 - 0.04, -1.4), Basis(Vector3.FORWARD, slope * m))
+	_inside.add_child(b)
+
+
+static func _size(id: String) -> Vector3:
+	return Vector3(2, 3, 0.1) if id == "room_wall" else Kit.thing(id).get_aabb().size
+
+
+static func _middle(id: String) -> Vector3:
+	return Vector3(0, 1.5, 0) if id == "room_wall" else Kit.thing(id).get_aabb().get_center()
+
+
+static func _body_on(b: CollisionObject3D, on: bool) -> void:
+	for c in b.get_children():
+		if c is CollisionShape3D:
+			c.set_deferred("disabled", not on)
+
+
+## A knock you can see.
+func _shake(what: Node3D) -> void:
+	if what == null or what.has_meta("shaking"):
+		return
+	what.set_meta("shaking", true)
+	var home := what.position
+	var t := what.create_tween()
+	for k: float in [1.0, -0.7, 0.4]:
+		t.tween_property(what, "position", home + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 0.018 * k, 0.035)
+	t.tween_property(what, "position", home, 0.04)
+	t.tween_callback(what.remove_meta.bind("shaking"))

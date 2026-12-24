@@ -1,0 +1,76 @@
+class_name Lot
+extends RefCounted
+## One building and what's in it: which things and panels are gone, and
+## whether it has come down. No nodes; House shows it.
+
+var index := 0              ## In the whole city.
+var number := 0             ## In its district.
+var building := {}          ## The catalogue row of the shell.
+var counts := {}            ## Thing id: how many it started with.
+var gone := {}              ## HousePlan thing index: true.
+var walls_gone := {}        ## HousePlan panel index: true.
+var glass_gone := {}        ## HousePlan panel index: true.
+var down := false
+var cleared_at := -1.0      ## Progress.played when the rubble was cleared; -1 before.
+var plan: HousePlan
+
+
+func district() -> int:
+	return int(building.district)
+
+
+## What everything here is worth, shell and all, before any upgrades.
+func worth() -> float:
+	var v: float = building.value
+	for id: String in counts:
+		v += Catalog.thing(id).value * counts[id]
+	return v
+
+
+## What's still standing here is worth.
+func worth_left() -> float:
+	return 0.0 if down else float(building.value) + inside_left()
+
+
+## The worth of the things not broken yet.
+func inside_left() -> float:
+	if down:
+		return 0.0
+	var v := 0.0
+	for i in get_plan().things.size():
+		if not gone.has(i):
+			v += Catalog.thing(plan.things[i].id).value
+	return v
+
+
+func things_left() -> int:
+	return 0 if down else get_plan().things.size() - gone.size()
+
+
+func get_plan() -> HousePlan:
+	if plan == null:
+		plan = HousePlan.new(self)
+	return plan
+
+
+func touched() -> bool:
+	return down or not (gone.is_empty() and walls_gone.is_empty() and glass_gone.is_empty())
+
+
+func to_dict() -> Dictionary:
+	return {"gone": gone.keys(), "walls": walls_gone.keys(), "glass": glass_gone.keys(), "down": down, "cleared": cleared_at}
+
+
+func from_dict(d: Dictionary) -> void:
+	gone = _set_of(d.get("gone", []))
+	walls_gone = _set_of(d.get("walls", []))
+	glass_gone = _set_of(d.get("glass", []))
+	down = bool(d.get("down", false))
+	cleared_at = float(d.get("cleared", -1.0))
+
+
+static func _set_of(a: Array) -> Dictionary:
+	var out := {}
+	for i in a:
+		out[int(i)] = true
+	return out

@@ -1,0 +1,69 @@
+; Engine configuration file.
+
+config_version=5
+
+[application]
+
+config/name="Level Best"
+config/description="A whole empty city has to come down. Start with a wine glass and your bare hands."
+config/version="0.1.0"
+run/main_scene="res://game/main.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+boot_splash/bg_color=Color(0.07058824, 0.0627451, 0.09411765, 1)
+boot_splash/image="res://addons/linuxgroove/splash/splash.png"
+boot_splash/minimum_display_time=1500
+boot_splash/stretch_mode=4
+config/icon="res://icon.svg"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="level-best"
+
+[autoload]
+
+LGSettings="*res://addons/linuxgroove/core/settings.gd"
+LGAudio="*res://addons/linuxgroove/core/audio_director.gd"
+LGInput="*res://addons/linuxgroove/input/input_router.gd"
+LGScenes="*res://addons/linuxgroove/core/scene_switcher.gd"
+Nakama="*res://addons/com.heroiclabs.nakama/Nakama.gd"
+LGOnline="*res://addons/linuxgroove/online/online_service.gd"
+Game="*res://game/game.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=800
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[importer_defaults]
+
+texture={
+"compress/mode": 2,
+"mipmaps/generate": true
+}
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+
+[layer_names]
+
+3d_physics/layer_1="World"
+3d_physics/layer_2="Structure"
+3d_physics/layer_3="Things"
+3d_physics/layer_4="Player"
+3d_physics/layer_5="Debris"
+3d_physics/layer_6="Machines"
+3d_physics/layer_7="Protected"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+common/physics_interpolation=true
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=1
+anti_aliasing/quality/screen_space_aa=0
+lights_and_shadows/directional_shadow/size=4096

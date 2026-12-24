@@ -1,0 +1,12 @@
+# Godot
+.godot/
+/android/
+*.translation
+
+# Builds and packaging
+/build/
+*.snap
+
+__pycache__/
+/.claude/
+/_scratch/

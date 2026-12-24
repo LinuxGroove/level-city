@@ -1,0 +1,48 @@
+# Level Best
+
+A first person incremental game in Godot 4.7.2 (GDScript, Forward+, Jolt). It follows the plan for idea 51 in the game-ideas repository.
+
+## Layout
+
+- `data/`: written by `tools/export_data.py` from `tools/balance.py`. Never edit the JSON by hand. Change the numbers in `balance.py`, run it (its bot has to finish the city), then export.
+- `game/sim/`: the whole game as plain objects with no nodes: `Catalog`, `Rules` (the one damage and payout formula), `Progress` (you), `City`, `Lot`, `HousePlan` (where everything in a house goes) and `Structure` (what holds it up). Anything that decides something belongs here.
+- `game/game.gd`: the autoload `Game`: the city and progress being played, the chain, and saves.
+- `game/world/`: shows the sim. `Site` runs Maple Court, `Street` builds the place, `House` turns a `Lot` into nodes while you're near and one merged mesh when you're not, `Debris` is a fixed pool of bodies, `Mats` holds every material by the name the models use.
+- `game/player/`, `game/ui/`: you, and the screens.
+- `addons/linuxgroove/`: the shared add-on. Don't change it here alone: a fix goes to the other games too.
+
+## Rules of the house
+
+- Nothing respawns. Every change to the city goes in a `Lot`, so it's in the save.
+- The game's name is in `GameConfig.TITLE` and `project.godot` only.
+- Comfort settings (bob, shake) stay off by default.
+- `SERVER_KEY` stays `defaultkey`.
+- Playable with no server and no network.
+
+## Check a change
+
+```sh
+godot --headless --path . --import
+godot --headless --path . tools/check_scripts.tscn
+godot --headless --path . --fixed-fps 60 tests/run_tests.tscn             # all, about 20 seconds
+godot --headless --path . --fixed-fps 60 tests/run_tests.tscn -- --only=_test_rules
+python3 tools/balance.py                                                  # pacing of the whole city
+godot --path . --fixed-fps 60 tools/shots.tscn -- --out=/some/folder      # pictures of set moments
+```
+
+Set `DO_NOT_TRACK=1` while developing. `-- --play --money=5000` starts straight in Maple Court without saving.
+
+## Assets
+
+The models in `assets/` are made from checkouts of the Quaternius and Kenney libraries beside this one, and committed so the game builds without them:
+
+```sh
+pip install bpy pillow numpy      # Blender as a module
+python tools/vendor_assets.py --quaternius ../quaternius-assets --kenney ../kenney-assets --materials <the MegaKit's Godot materials>
+python tools/blender/things.py --quaternius ../quaternius-assets --kenney ../kenney-assets [names]
+python tools/blender/tools.py --quaternius ../quaternius-assets --kenney ../kenney-assets
+python tools/people.py ../quaternius-assets
+godot --headless --path . --script res://tools/make_anims.gd -- <full path to quaternius-assets>
+```
+
+A model's materials are picked by name in `Mats`, so a new model needs its material names there.

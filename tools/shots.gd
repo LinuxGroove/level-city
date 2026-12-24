@@ -1,0 +1,231 @@
+extends Node
+## Takes pictures of the game at set moments, to look at after a change:
+##   godot --path . tools/shots.tscn -- --out=/some/folder [--only=street,kitchen]
+
+var _out := "user://shots"
+var _only := PackedStringArray()
+var site: Site
+
+
+func _ready() -> void:
+	Game.saving = false
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="):
+			_out = a.trim_prefix("--out=")
+		elif a.begins_with("--only="):
+			_only = a.trim_prefix("--only=").split(",")
+	DirAccess.make_dir_recursive_absolute(_out)
+	LGSettings.register_defaults(GameConfig.SETTING_DEFAULTS)
+	LGInput.register_actions(GameConfig.ACTIONS, 0.2)
+	LGInput.extend_ui_actions()
+	SiteTheme.apply(get_tree().root)
+	for m in get_method_list():
+		if m.name.begins_with("shot_") and (_only.is_empty() or m.name.trim_prefix("shot_") in _only):
+			await _site()
+			await call(m.name)
+			await _save(m.name.trim_prefix("shot_"))
+			site.queue_free()
+			await get_tree().process_frame
+	get_tree().quit()
+
+
+func _site() -> void:
+	Game.new_game()
+	Game.progress.notes = {"opening": true, "dot_start": true}
+	site = Site.new()
+	add_child(site)
+	await _frames(3)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## Lets the game run on without drawing it, which is most of the time a
+## software renderer takes.
+func _frames(n: int) -> void:
+	RenderingServer.render_loop_enabled = false
+	for i in n:
+		await get_tree().physics_frame
+	await get_tree().process_frame
+
+
+func _save(name: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	for i in 9:    # A reflection probe takes a few frames to look round.
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(_out.path_join(name + ".png"))
+	print("saved ", name)
+
+
+## Stands you in the first house's own space, looking at a point in it.
+func _stand(at: Vector3, look: Vector3, settle := 30) -> void:
+	var h := site.houses[0]
+	var m := Vector3(h.lot.get_plan().mirror, 1, 1)
+	site.player.global_position = h.global_transform * (at * m)
+	site.player.face(h.global_transform * (look * m))
+	site._open_near()
+	await _frames(settle)
+
+
+func _kit(tools: Array, held: String, strength := 0, money := 0.0) -> void:
+	for t: String in tools:
+		Game.progress.tools[t] = 0
+	Game.progress.levels["strength"] = strength
+	Game.progress.money = money
+	Game.progress.hold(held)
+	Game.progress.changed.emit()
+
+
+func shot_street() -> void:
+	await _frames(20)
+
+
+func shot_front() -> void:
+	await _stand(Vector3(1.5, 0.1, 13), Vector3(-0.5, 4, 0))
+
+
+func shot_kitchen() -> void:
+	await _stand(Vector3(0.2, 0.1, -2.9), Vector3(-2.3, 0.9, -5.3))
+
+
+func shot_dining() -> void:
+	await _stand(Vector3(1.0, 0.1, 1.2), Vector3(-2, 0.7, 0))
+
+
+func shot_living() -> void:
+	await _stand(Vector3(1.2, 0.1, 2.6), Vector3(-3, 0.9, 4.6))
+
+
+func shot_stairs() -> void:
+	await _stand(Vector3(-2.6, 0.1, -1.0), Vector3(2.5, 1.6, -1.4))
+
+
+func shot_bedroom() -> void:
+	await _stand(Vector3(-0.6, 3.1, 2.8), Vector3(-2.6, 3.7, 5.2))
+
+
+func shot_smash() -> void:
+	_kit([], "bare_hands", 2, 38)
+	await _stand(Vector3(-2.3, 0.1, -4.1), Vector3(-2.4, 0.95, -5.1), 10)
+	for i in 3:
+		site.player.swing()
+		await _frames(18)
+
+
+func shot_sledge() -> void:
+	_kit(["work_gloves", "axe", "pickaxe", "sledgehammer"], "sledgehammer", 12, 4182)
+	await _stand(Vector3(0.6, 0.1, 3.5), Vector3(-0.6, 1.4, 2.0), 10)
+	for i in 3:
+		site.player.swing()
+		await _frames(int(60 / 0.9) + 2)
+	site.player.swing()
+	await _frames(30)
+
+
+func shot_pickaxe() -> void:
+	_kit(["work_gloves", "axe", "pickaxe"], "pickaxe", 9, 640)
+	await _stand(Vector3(-1.2, 0.1, 2.6), Vector3(-3.4, 1.0, 5.0), 10)
+	site.player.swing()
+	await _frames(12)
+
+
+func shot_axe() -> void:
+	_kit(["work_gloves", "axe"], "axe", 9, 640)
+	await _stand(Vector3(0.9, 0.1, 1.4), Vector3(-1.6, 0.8, 0.4), 10)
+
+
+func shot_survey() -> void:
+	await _stand(Vector3(3.5, 0.1, 12), Vector3(-0.5, 2, 0))
+	site.survey(true)
+	await _frames(4)
+
+
+func _drop(wait: int) -> void:
+	_kit(["work_gloves", "axe", "pickaxe", "sledgehammer"], "sledgehammer", 14, 9120)
+	await _stand(Vector3(3, 0.1, 16.5), Vector3(0, 3.5, 0), 10)
+	var h := site.houses[0]
+	for i: int in h.structure.supports.slice(0, h.structure.needed()):
+		h.take_out(i)
+	await _frames(int(House.COUNTDOWN * 60) + wait)
+
+
+func shot_falling() -> void:
+	await _drop(55)
+
+
+func shot_dust() -> void:
+	await _drop(110)
+
+
+func shot_rubble() -> void:
+	await _drop(60 * 8)
+
+
+func shot_greened() -> void:
+	for i in 6:
+		site.houses[i * 2].lot.down = true
+		site.houses[i * 2].lot.cleared_at = [-2000.0, -100.0, -700.0][i % 3]
+		Game.progress.played = 1.0
+		site.houses[i * 2].lot.cleared_at = 0.0
+		site.houses[i * 2].queue_free()
+	Game.progress.played = 5000.0
+	for i in 6:
+		var lot := site.houses[i * 2].lot
+		lot.cleared_at = 5000.0 - [2000.0, 100.0, 700.0][i % 3]
+		var h := House.make(lot, Street.lot_xform(lot.number), site.debris)
+		site.houses[i * 2] = h
+		site.add_child(h)
+	site.player.global_position = Vector3(-58, 0.1, 3)
+	site.player.face(Vector3(-30, 1.5, -12))
+	await _frames(20)
+
+
+func shot_clipboard() -> void:
+	_kit(["work_gloves", "axe"], "axe", 5, 640)
+	site.player.global_position = site.van.global_position + Vector3(0, 0.3, 3)
+	site.player.face(site.van.global_position + Vector3.UP)
+	await _frames(5)
+	site.open_clipboard("me")
+	await _frames(5)
+
+
+func shot_shop() -> void:
+	await shot_clipboard()
+	site.clipboard.open("tools")
+	await _frames(5)
+
+
+func shot_map() -> void:
+	await shot_clipboard()
+	for i: int in [0, 1, 2, 5]:
+		Game.city.lots[i].down = true
+	site.clipboard.open("map")
+	await _frames(5)
+
+
+## Drawn all the way, since particles only move when they're drawn. Run it with
+## --fixed-fps 10 or it takes an age.
+func shot_dustcloud() -> void:
+	await _stand(Vector3(3, 0.1, 16.5), Vector3(0, 3.5, 0), 4)
+	RenderingServer.render_loop_enabled = true
+	await get_tree().process_frame
+	site.houses[0].hide()
+	for k in 12:
+		Fx.at.dust(site.houses[0].global_transform * Vector3(randf_range(-5, 5), randf_range(0.5, 3.0), randf_range(-7, 7)), 7.0, Color("cdbda8"))
+	for i in 6:
+		await RenderingServer.frame_post_draw
+
+
+func shot_title() -> void:
+	site.queue_free()
+	Game.new_game()
+	var title: Node = (load("res://game/ui/title.tscn") as PackedScene).instantiate()
+	site = title.get_child(0) as Site if title.get_child_count() else null
+	add_child(title)
+	await _frames(3)
+	site = title.get_child(0)
+
+
+func shot_opening() -> void:
+	var o := Opening.new()
+	site.hud.visible = false
+	site.add_child(o)
+	await _frames(20)

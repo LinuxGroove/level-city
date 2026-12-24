@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.7.2
+  DO_NOT_TRACK: 1
+
+defaults:
+  run:
+    # Named explicitly so pipefail is on and a failing Godot run fails the
+    # step even though its output goes through tee.
+    shell: bash
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot
+        run: |
+          curl -sSfL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+      - name: Import
+        run: godot --headless --path . --import
+      - name: The data matches the balance script
+        run: python3 tools/export_data.py && git diff --exit-code data
+      - name: The balance bot finishes the city
+        run: python3 tools/balance.py
+      - name: Check every script
+        run: godot --headless --path . tools/check_scripts.tscn 2>&1 | tee check.log; ! grep -q "SCRIPT ERROR" check.log
+      - name: Run tests
+        timeout-minutes: 10
+        run: |
+          godot --headless --path . --fixed-fps 60 tests/run_tests.tscn 2>&1 | tee test.log
+          ! grep -q "SCRIPT ERROR" test.log

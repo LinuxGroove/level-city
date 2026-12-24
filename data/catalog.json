@@ -1,0 +1,1326 @@
+{
+ "districts": [
+  {
+   "id": "maple_court",
+   "name": "Maple Court",
+   "permit": 0
+  },
+  {
+   "id": "market_row",
+   "name": "Market Row",
+   "permit": 40000
+  },
+  {
+   "id": "old_town",
+   "name": "Old Town",
+   "permit": 400000
+  },
+  {
+   "id": "the_works",
+   "name": "The Works",
+   "permit": 4500000
+  },
+  {
+   "id": "midtown",
+   "name": "Midtown",
+   "permit": 35000000
+  },
+  {
+   "id": "the_spires",
+   "name": "The Spires",
+   "permit": 400000000
+  }
+ ],
+ "things": [
+  {
+   "id": "wine_glass",
+   "name": "Wine glass",
+   "material": "glass",
+   "class": "any",
+   "district": 0,
+   "strength": 1,
+   "integrity": 1,
+   "value": 1,
+   "count": 400,
+   "building": false
+  },
+  {
+   "id": "dinner_plate",
+   "name": "Dinner plate",
+   "material": "ceramic",
+   "class": "any",
+   "district": 0,
+   "strength": 1,
+   "integrity": 2,
+   "value": 2,
+   "count": 650,
+   "building": false
+  },
+  {
+   "id": "mug",
+   "name": "Mug",
+   "material": "ceramic",
+   "class": "any",
+   "district": 0,
+   "strength": 2,
+   "integrity": 3,
+   "value": 3,
+   "count": 475,
+   "building": false
+  },
+  {
+   "id": "table_lamp",
+   "name": "Table lamp",
+   "material": "glass",
+   "class": "any",
+   "district": 0,
+   "strength": 2,
+   "integrity": 4,
+   "value": 5,
+   "count": 225,
+   "building": false
+  },
+  {
+   "id": "vase",
+   "name": "Vase",
+   "material": "ceramic",
+   "class": "any",
+   "district": 0,
+   "strength": 3,
+   "integrity": 5,
+   "value": 6,
+   "count": 200,
+   "building": false
+  },
+  {
+   "id": "row_of_books",
+   "name": "Row of books",
+   "material": "soft",
+   "class": "any",
+   "district": 0,
+   "strength": 3,
+   "integrity": 7,
+   "value": 7,
+   "count": 300,
+   "building": false
+  },
+  {
+   "id": "radio",
+   "name": "Radio",
+   "material": "electronics",
+   "class": "any",
+   "district": 0,
+   "strength": 4,
+   "integrity": 6,
+   "value": 12,
+   "count": 100,
+   "building": false
+  },
+  {
+   "id": "toaster",
+   "name": "Toaster",
+   "material": "electronics",
+   "class": "any",
+   "district": 0,
+   "strength": 5,
+   "integrity": 9,
+   "value": 14,
+   "count": 100,
+   "building": false
+  },
+  {
+   "id": "bathroom_mirror",
+   "name": "Bathroom mirror",
+   "material": "glass",
+   "class": "any",
+   "district": 0,
+   "strength": 5,
+   "integrity": 5,
+   "value": 16,
+   "count": 110,
+   "building": false
+  },
+  {
+   "id": "dining_chair",
+   "name": "Dining chair",
+   "material": "wood",
+   "class": "any",
+   "district": 0,
+   "strength": 6,
+   "integrity": 14,
+   "value": 18,
+   "count": 375,
+   "building": false
+  },
+  {
+   "id": "microwave",
+   "name": "Microwave",
+   "material": "electronics",
+   "class": "any",
+   "district": 0,
+   "strength": 7,
+   "integrity": 16,
+   "value": 30,
+   "count": 80,
+   "building": false
+  },
+  {
+   "id": "old_television",
+   "name": "Old television",
+   "material": "electronics",
+   "class": "any",
+   "district": 0,
+   "strength": 8,
+   "integrity": 18,
+   "value": 45,
+   "count": 75,
+   "building": false
+  },
+  {
+   "id": "nightstand",
+   "name": "Nightstand",
+   "material": "wood",
+   "class": "any",
+   "district": 0,
+   "strength": 9,
+   "integrity": 28,
+   "value": 38,
+   "count": 150,
+   "building": false
+  },
+  {
+   "id": "dining_table",
+   "name": "Dining table",
+   "material": "wood",
+   "class": "blunt",
+   "district": 0,
+   "strength": 10,
+   "integrity": 38,
+   "value": 52,
+   "count": 60,
+   "building": false
+  },
+  {
+   "id": "bookcase",
+   "name": "Bookcase",
+   "material": "wood",
+   "class": "blunt",
+   "district": 0,
+   "strength": 11,
+   "integrity": 45,
+   "value": 65,
+   "count": 110,
+   "building": false
+  },
+  {
+   "id": "kitchen_cabinet",
+   "name": "Kitchen cabinet",
+   "material": "wood",
+   "class": "blunt",
+   "district": 0,
+   "strength": 12,
+   "integrity": 60,
+   "value": 80,
+   "count": 300,
+   "building": false
+  },
+  {
+   "id": "toilet",
+   "name": "Toilet",
+   "material": "ceramic",
+   "class": "blunt",
+   "district": 0,
+   "strength": 13,
+   "integrity": 50,
+   "value": 72,
+   "count": 85,
+   "building": false
+  },
+  {
+   "id": "bed",
+   "name": "Bed",
+   "material": "wood",
+   "class": "blunt",
+   "district": 0,
+   "strength": 14,
+   "integrity": 95,
+   "value": 125,
+   "count": 100,
+   "building": false
+  },
+  {
+   "id": "interior_door",
+   "name": "Interior door",
+   "material": "wood",
+   "class": "pry",
+   "district": 0,
+   "strength": 15,
+   "integrity": 85,
+   "value": 135,
+   "count": 325,
+   "building": false
+  },
+  {
+   "id": "bathtub",
+   "name": "Bathtub",
+   "material": "ceramic",
+   "class": "blunt",
+   "district": 0,
+   "strength": 16,
+   "integrity": 140,
+   "value": 170,
+   "count": 70,
+   "building": false
+  },
+  {
+   "id": "fridge",
+   "name": "Fridge",
+   "material": "metal",
+   "class": "pry",
+   "district": 0,
+   "strength": 17,
+   "integrity": 150,
+   "value": 240,
+   "count": 60,
+   "building": false
+  },
+  {
+   "id": "tree_stump",
+   "name": "Tree stump",
+   "material": "wood",
+   "class": "blunt",
+   "district": 0,
+   "strength": 17,
+   "integrity": 170,
+   "value": 190,
+   "count": 60,
+   "building": false
+  },
+  {
+   "id": "dead_tree",
+   "name": "Dead tree",
+   "material": "wood",
+   "class": "blunt",
+   "district": 0,
+   "strength": 19,
+   "integrity": 240,
+   "value": 290,
+   "count": 90,
+   "building": false
+  },
+  {
+   "id": "room_wall",
+   "name": "Room wall",
+   "material": "masonry",
+   "class": "blunt",
+   "district": 0,
+   "strength": 18,
+   "integrity": 200,
+   "value": 210,
+   "count": 1050,
+   "building": false
+  },
+  {
+   "id": "shopping_basket",
+   "name": "Shopping basket",
+   "material": "metal",
+   "class": "any",
+   "district": 1,
+   "strength": 10,
+   "integrity": 30,
+   "value": 55,
+   "count": 255,
+   "building": false
+  },
+  {
+   "id": "bread_display",
+   "name": "Bread display",
+   "material": "wood",
+   "class": "blunt",
+   "district": 1,
+   "strength": 15,
+   "integrity": 105,
+   "value": 160,
+   "count": 85,
+   "building": false
+  },
+  {
+   "id": "awning",
+   "name": "Awning",
+   "material": "soft",
+   "class": "any",
+   "district": 1,
+   "strength": 14,
+   "integrity": 75,
+   "value": 120,
+   "count": 128,
+   "building": false
+  },
+  {
+   "id": "shop_window",
+   "name": "Shop window",
+   "material": "glass",
+   "class": "any",
+   "district": 1,
+   "strength": 16,
+   "integrity": 60,
+   "value": 220,
+   "count": 320,
+   "building": false
+  },
+  {
+   "id": "stocked_shelf",
+   "name": "Stocked shelf",
+   "material": "metal",
+   "class": "pry",
+   "district": 1,
+   "strength": 19,
+   "integrity": 230,
+   "value": 350,
+   "count": 320,
+   "building": false
+  },
+  {
+   "id": "cash_register",
+   "name": "Cash register",
+   "material": "electronics",
+   "class": "pry",
+   "district": 1,
+   "strength": 20,
+   "integrity": 190,
+   "value": 520,
+   "count": 85,
+   "building": false
+  },
+  {
+   "id": "shop_sign",
+   "name": "Shop sign",
+   "material": "metal",
+   "class": "pry",
+   "district": 1,
+   "strength": 21,
+   "integrity": 260,
+   "value": 430,
+   "count": 96,
+   "building": false
+  },
+  {
+   "id": "chest_freezer",
+   "name": "Chest freezer",
+   "material": "metal",
+   "class": "blunt",
+   "district": 1,
+   "strength": 21,
+   "integrity": 330,
+   "value": 470,
+   "count": 95,
+   "building": false
+  },
+  {
+   "id": "arcade_machine",
+   "name": "Arcade machine",
+   "material": "electronics",
+   "class": "blunt",
+   "district": 1,
+   "strength": 22,
+   "integrity": 300,
+   "value": 780,
+   "count": 75,
+   "building": false
+  },
+  {
+   "id": "pinball_table",
+   "name": "Pinball table",
+   "material": "electronics",
+   "class": "blunt",
+   "district": 1,
+   "strength": 23,
+   "integrity": 360,
+   "value": 910,
+   "count": 34,
+   "building": false
+  },
+  {
+   "id": "vending_machine",
+   "name": "Vending machine",
+   "material": "metal",
+   "class": "pry",
+   "district": 1,
+   "strength": 24,
+   "integrity": 520,
+   "value": 1050,
+   "count": 85,
+   "building": false
+  },
+  {
+   "id": "claw_machine",
+   "name": "Claw machine",
+   "material": "glass",
+   "class": "blunt",
+   "district": 1,
+   "strength": 25,
+   "integrity": 400,
+   "value": 1300,
+   "count": 30,
+   "building": false
+  },
+  {
+   "id": "garden_boulder",
+   "name": "Garden boulder",
+   "material": "masonry",
+   "class": "blunt",
+   "district": 1,
+   "strength": 27,
+   "integrity": 640,
+   "value": 740,
+   "count": 70,
+   "building": false
+  },
+  {
+   "id": "shopfront_wall",
+   "name": "Shopfront wall",
+   "material": "masonry",
+   "class": "blunt",
+   "district": 1,
+   "strength": 26,
+   "integrity": 700,
+   "value": 820,
+   "count": 895,
+   "building": false
+  },
+  {
+   "id": "road_sign",
+   "name": "Road sign",
+   "material": "metal",
+   "class": "cut",
+   "district": 2,
+   "strength": 26,
+   "integrity": 460,
+   "value": 980,
+   "count": 140,
+   "building": false
+  },
+  {
+   "id": "traffic_light",
+   "name": "Traffic light",
+   "material": "metal",
+   "class": "cut",
+   "district": 2,
+   "strength": 27,
+   "integrity": 620,
+   "value": 1450,
+   "count": 80,
+   "building": false
+  },
+  {
+   "id": "bollard",
+   "name": "Bollard",
+   "material": "metal",
+   "class": "cut",
+   "district": 2,
+   "strength": 27,
+   "integrity": 520,
+   "value": 1150,
+   "count": 160,
+   "building": false
+  },
+  {
+   "id": "street_lamp",
+   "name": "Street lamp",
+   "material": "metal",
+   "class": "cut",
+   "district": 2,
+   "strength": 28,
+   "integrity": 740,
+   "value": 1600,
+   "count": 180,
+   "building": false
+  },
+  {
+   "id": "dumpster",
+   "name": "Dumpster",
+   "material": "metal",
+   "class": "cut",
+   "district": 2,
+   "strength": 29,
+   "integrity": 1100,
+   "value": 1900,
+   "count": 80,
+   "building": false
+  },
+  {
+   "id": "stone_planter",
+   "name": "Stone planter",
+   "material": "masonry",
+   "class": "blunt",
+   "district": 2,
+   "strength": 29,
+   "integrity": 950,
+   "value": 1700,
+   "count": 110,
+   "building": false
+  },
+  {
+   "id": "fire_escape",
+   "name": "Fire escape",
+   "material": "metal",
+   "class": "cut",
+   "district": 2,
+   "strength": 30,
+   "integrity": 1300,
+   "value": 2300,
+   "count": 220,
+   "building": false
+  },
+  {
+   "id": "family_car",
+   "name": "Family car",
+   "material": "metal",
+   "class": "cut",
+   "district": 2,
+   "strength": 31,
+   "integrity": 1700,
+   "value": 4200,
+   "count": 120,
+   "building": false
+  },
+  {
+   "id": "front_steps",
+   "name": "Front steps",
+   "material": "concrete",
+   "class": "blunt",
+   "district": 2,
+   "strength": 32,
+   "integrity": 1800,
+   "value": 2900,
+   "count": 180,
+   "building": false
+  },
+  {
+   "id": "brick_wall",
+   "name": "Brick wall",
+   "material": "masonry",
+   "class": "blunt",
+   "district": 2,
+   "strength": 33,
+   "integrity": 2100,
+   "value": 2600,
+   "count": 1240,
+   "building": false
+  },
+  {
+   "id": "delivery_van",
+   "name": "Delivery van",
+   "material": "metal",
+   "class": "cut",
+   "district": 2,
+   "strength": 34,
+   "integrity": 2900,
+   "value": 7400,
+   "count": 60,
+   "building": false
+  },
+  {
+   "id": "conveyor",
+   "name": "Conveyor",
+   "material": "metal",
+   "class": "cut",
+   "district": 3,
+   "strength": 36,
+   "integrity": 3600,
+   "value": 6800,
+   "count": 285,
+   "building": false
+  },
+  {
+   "id": "control_screen",
+   "name": "Control screen",
+   "material": "electronics",
+   "class": "any",
+   "district": 3,
+   "strength": 37,
+   "integrity": 1900,
+   "value": 9500,
+   "count": 110,
+   "building": false
+  },
+  {
+   "id": "glass_pipe",
+   "name": "Glass pipe",
+   "material": "glass",
+   "class": "breaker",
+   "district": 3,
+   "strength": 38,
+   "integrity": 2600,
+   "value": 8600,
+   "count": 265,
+   "building": false
+  },
+  {
+   "id": "machine_press",
+   "name": "Machine press",
+   "material": "metal",
+   "class": "breaker",
+   "district": 3,
+   "strength": 40,
+   "integrity": 8200,
+   "value": 19000,
+   "count": 130,
+   "building": false
+  },
+  {
+   "id": "hopper",
+   "name": "Hopper",
+   "material": "metal",
+   "class": "cut",
+   "district": 3,
+   "strength": 41,
+   "integrity": 9000,
+   "value": 16500,
+   "count": 90,
+   "building": false
+  },
+  {
+   "id": "road_slab",
+   "name": "Road slab",
+   "material": "concrete",
+   "class": "breaker",
+   "district": 3,
+   "strength": 42,
+   "integrity": 11500,
+   "value": 14800,
+   "count": 180,
+   "building": false
+  },
+  {
+   "id": "robot_arm",
+   "name": "Robot arm",
+   "material": "electronics",
+   "class": "breaker",
+   "district": 3,
+   "strength": 43,
+   "integrity": 10500,
+   "value": 36000,
+   "count": 80,
+   "building": false
+  },
+  {
+   "id": "concrete_floor",
+   "name": "Concrete floor",
+   "material": "concrete",
+   "class": "breaker",
+   "district": 3,
+   "strength": 44,
+   "integrity": 14000,
+   "value": 17500,
+   "count": 1145,
+   "building": false
+  },
+  {
+   "id": "storage_tank",
+   "name": "Storage tank",
+   "material": "steel",
+   "class": "cut",
+   "district": 3,
+   "strength": 46,
+   "integrity": 26000,
+   "value": 52000,
+   "count": 55,
+   "building": false
+  },
+  {
+   "id": "gantry_crane",
+   "name": "Gantry crane",
+   "material": "steel",
+   "class": "blast",
+   "district": 3,
+   "strength": 49,
+   "integrity": 60000,
+   "value": 150000,
+   "count": 26,
+   "building": false
+  },
+  {
+   "id": "office_glazing",
+   "name": "Office glazing",
+   "material": "glass",
+   "class": "breaker",
+   "district": 4,
+   "strength": 47,
+   "integrity": 15000,
+   "value": 44000,
+   "count": 1400,
+   "building": false
+  },
+  {
+   "id": "server_screen",
+   "name": "Server screen",
+   "material": "electronics",
+   "class": "breaker",
+   "district": 4,
+   "strength": 48,
+   "integrity": 17000,
+   "value": 68000,
+   "count": 240,
+   "building": false
+  },
+  {
+   "id": "stone_cornice",
+   "name": "Stone cornice",
+   "material": "masonry",
+   "class": "breaker",
+   "district": 4,
+   "strength": 49,
+   "integrity": 27000,
+   "value": 58000,
+   "count": 300,
+   "building": false
+  },
+  {
+   "id": "lift_door",
+   "name": "Lift door",
+   "material": "steel",
+   "class": "cut",
+   "district": 4,
+   "strength": 51,
+   "integrity": 48000,
+   "value": 96000,
+   "count": 180,
+   "building": false
+  },
+  {
+   "id": "entrance_arch",
+   "name": "Entrance arch",
+   "material": "masonry",
+   "class": "breaker",
+   "district": 4,
+   "strength": 53,
+   "integrity": 75000,
+   "value": 185000,
+   "count": 60,
+   "building": false
+  },
+  {
+   "id": "air_conditioners",
+   "name": "Air conditioners",
+   "material": "metal",
+   "class": "breaker",
+   "district": 4,
+   "strength": 52,
+   "integrity": 42000,
+   "value": 110000,
+   "count": 220,
+   "building": false
+  },
+  {
+   "id": "lobby_column",
+   "name": "Lobby column",
+   "material": "masonry",
+   "class": "breaker",
+   "district": 4,
+   "strength": 54,
+   "integrity": 90000,
+   "value": 125000,
+   "count": 840,
+   "building": false
+  },
+  {
+   "id": "fire_engine",
+   "name": "Fire engine",
+   "material": "steel",
+   "class": "machine",
+   "district": 4,
+   "strength": 57,
+   "integrity": 170000,
+   "value": 480000,
+   "count": 16,
+   "building": false
+  },
+  {
+   "id": "road_bridge_span",
+   "name": "Road bridge span",
+   "material": "concrete",
+   "class": "blast",
+   "district": 4,
+   "strength": 59,
+   "integrity": 260000,
+   "value": 560000,
+   "count": 50,
+   "building": false
+  },
+  {
+   "id": "curtain_wall_bay",
+   "name": "Curtain wall bay",
+   "material": "glass",
+   "class": "machine",
+   "district": 5,
+   "strength": 61,
+   "integrity": 210000,
+   "value": 620000,
+   "count": 1545,
+   "building": false
+  },
+  {
+   "id": "steel_frame",
+   "name": "Steel frame",
+   "material": "steel",
+   "class": "machine",
+   "district": 5,
+   "strength": 66,
+   "integrity": 700000,
+   "value": 1250000,
+   "count": 960,
+   "building": false
+  },
+  {
+   "id": "core_wall",
+   "name": "Core wall",
+   "material": "concrete",
+   "class": "machine",
+   "district": 5,
+   "strength": 70,
+   "integrity": 1500000,
+   "value": 2100000,
+   "count": 515,
+   "building": false
+  }
+ ],
+ "buildings": [
+  {
+   "id": "rowhouse",
+   "name": "Rowhouse",
+   "material": "masonry",
+   "class": "blunt",
+   "district": 0,
+   "strength": 22,
+   "integrity": 14000,
+   "value": 5200,
+   "count": 60,
+   "building": true
+  },
+  {
+   "id": "corner_shop",
+   "name": "Corner shop",
+   "material": "masonry",
+   "class": "blunt",
+   "district": 1,
+   "strength": 30,
+   "integrity": 60000,
+   "value": 25500,
+   "count": 64,
+   "building": true
+  },
+  {
+   "id": "walk_up",
+   "name": "Walk-up",
+   "material": "masonry",
+   "class": "blunt",
+   "district": 2,
+   "strength": 37,
+   "integrity": 220000,
+   "value": 112000,
+   "count": 72,
+   "building": true
+  },
+  {
+   "id": "factory",
+   "name": "Factory",
+   "material": "steel",
+   "class": "cut",
+   "district": 3,
+   "strength": 42,
+   "integrity": 900000,
+   "value": 750000,
+   "count": 44,
+   "building": true
+  },
+  {
+   "id": "chimney_stack",
+   "name": "Chimney stack",
+   "material": "masonry",
+   "class": "blast",
+   "district": 3,
+   "strength": 51,
+   "integrity": 1300000,
+   "value": 1420000,
+   "count": 10,
+   "building": true
+  },
+  {
+   "id": "office_block",
+   "name": "Office block",
+   "material": "concrete",
+   "class": "blast",
+   "district": 4,
+   "strength": 56,
+   "integrity": 12000000,
+   "value": 9800000,
+   "count": 60,
+   "building": true
+  },
+  {
+   "id": "skyscraper",
+   "name": "Skyscraper",
+   "material": "concrete",
+   "class": "implosion",
+   "district": 5,
+   "strength": 73,
+   "integrity": 130000000,
+   "value": 165000000,
+   "count": 24,
+   "building": true
+  }
+ ],
+ "tools": [
+  {
+   "id": "bare_hands",
+   "name": "Bare hands",
+   "price": 0,
+   "classes": [
+    "any"
+   ],
+   "force": 0,
+   "damage": 1.0,
+   "speed": 1.6,
+   "hits": 1,
+   "district": 0,
+   "good_at": [],
+   "gun": false
+  },
+  {
+   "id": "work_gloves",
+   "name": "Work gloves",
+   "price": 150,
+   "classes": [
+    "any"
+   ],
+   "force": 2,
+   "damage": 1.8,
+   "speed": 1.7,
+   "hits": 1,
+   "district": 0,
+   "good_at": [],
+   "gun": false
+  },
+  {
+   "id": "axe",
+   "name": "Axe",
+   "price": 1600,
+   "classes": [
+    "any",
+    "blunt"
+   ],
+   "force": 5,
+   "damage": 4.2,
+   "speed": 1.6,
+   "hits": 1,
+   "district": 0,
+   "good_at": [
+    "wood"
+   ],
+   "gun": false
+  },
+  {
+   "id": "pickaxe",
+   "name": "Pickaxe",
+   "price": 5000,
+   "classes": [
+    "any",
+    "blunt",
+    "pry"
+   ],
+   "force": 7,
+   "damage": 9,
+   "speed": 1.2,
+   "hits": 1,
+   "district": 0,
+   "good_at": [
+    "masonry",
+    "ceramic"
+   ],
+   "gun": false
+  },
+  {
+   "id": "sledgehammer",
+   "name": "Sledgehammer",
+   "price": 14000,
+   "classes": [
+    "any",
+    "blunt"
+   ],
+   "force": 10,
+   "damage": 24,
+   "speed": 0.9,
+   "hits": 2,
+   "district": 0,
+   "good_at": [],
+   "gun": false
+  },
+  {
+   "id": "pistol",
+   "name": "Pistol",
+   "price": 60000,
+   "classes": [
+    "any"
+   ],
+   "force": 12,
+   "damage": 28,
+   "speed": 2.5,
+   "hits": 1,
+   "district": 1,
+   "good_at": [
+    "glass",
+    "electronics"
+   ],
+   "gun": true
+  },
+  {
+   "id": "angle_grinder",
+   "name": "Angle grinder",
+   "price": 120000,
+   "classes": [
+    "any",
+    "cut"
+   ],
+   "force": 13,
+   "damage": 11,
+   "speed": 6.0,
+   "hits": 1,
+   "district": 1,
+   "good_at": [],
+   "gun": false
+  },
+  {
+   "id": "shotgun",
+   "name": "Shotgun",
+   "price": 260000,
+   "classes": [
+    "any",
+    "pry"
+   ],
+   "force": 15,
+   "damage": 120,
+   "speed": 1.0,
+   "hits": 4,
+   "district": 1,
+   "good_at": [
+    "wood",
+    "glass"
+   ],
+   "gun": true
+  },
+  {
+   "id": "knuckle_rig",
+   "name": "Knuckle rig",
+   "price": 450000,
+   "classes": [
+    "any",
+    "blunt",
+    "pry"
+   ],
+   "force": 15,
+   "damage": 70,
+   "speed": 1.9,
+   "hits": 2,
+   "district": 2,
+   "good_at": [],
+   "gun": false
+  },
+  {
+   "id": "demolition_hammer",
+   "name": "Demolition hammer",
+   "price": 1600000,
+   "classes": [
+    "any",
+    "blunt",
+    "breaker"
+   ],
+   "force": 19,
+   "damage": 45,
+   "speed": 8.0,
+   "hits": 1,
+   "district": 2,
+   "good_at": [
+    "concrete"
+   ],
+   "gun": false
+  },
+  {
+   "id": "shaped_charges",
+   "name": "Shaped charges",
+   "price": 9000000,
+   "classes": [
+    "any",
+    "blast"
+   ],
+   "force": 24,
+   "damage": 9000,
+   "speed": 0.25,
+   "hits": 3,
+   "district": 3,
+   "good_at": [],
+   "gun": false
+  },
+  {
+   "id": "assault_rifle",
+   "name": "Assault rifle",
+   "price": 16000000,
+   "classes": [
+    "any",
+    "cut"
+   ],
+   "force": 25,
+   "damage": 230,
+   "speed": 9.0,
+   "hits": 1,
+   "district": 3,
+   "good_at": [
+    "electronics",
+    "glass"
+   ],
+   "gun": true
+  },
+  {
+   "id": "excavator",
+   "name": "Excavator",
+   "price": 60000000,
+   "classes": [
+    "any",
+    "blunt",
+    "breaker",
+    "cut",
+    "machine",
+    "pry"
+   ],
+   "force": 28,
+   "damage": 3200,
+   "speed": 1.1,
+   "hits": 3,
+   "district": 4,
+   "good_at": [],
+   "gun": false
+  },
+  {
+   "id": "long_rifle",
+   "name": "Long rifle",
+   "price": 130000000,
+   "classes": [
+    "any",
+    "cut"
+   ],
+   "force": 31,
+   "damage": 24000,
+   "speed": 0.8,
+   "hits": 1,
+   "district": 4,
+   "good_at": [
+    "steel",
+    "glass"
+   ],
+   "gun": true
+  },
+  {
+   "id": "wrecking_ball",
+   "name": "Wrecking ball",
+   "price": 300000000,
+   "classes": [
+    "any",
+    "blunt",
+    "breaker",
+    "machine"
+   ],
+   "force": 33,
+   "damage": 26000,
+   "speed": 0.45,
+   "hits": 5,
+   "district": 4,
+   "good_at": [],
+   "gun": false
+  },
+  {
+   "id": "implosion_plan",
+   "name": "Implosion plan",
+   "price": 4000000000,
+   "classes": [
+    "blast",
+    "implosion"
+   ],
+   "force": 36,
+   "damage": 900000,
+   "speed": 0.12,
+   "hits": 6,
+   "district": 5,
+   "good_at": [],
+   "gun": false
+  }
+ ],
+ "upgrades": [
+  {
+   "id": "strength",
+   "name": "Strength",
+   "price": 10,
+   "growth": 1.58,
+   "levels": 40,
+   "text": "+1 Strength and +9% damage"
+  },
+  {
+   "id": "swing_speed",
+   "name": "Swing speed",
+   "price": 30,
+   "growth": 2.4,
+   "levels": 20,
+   "text": "+4% swings a second"
+  },
+  {
+   "id": "follow_through",
+   "name": "Follow-through",
+   "price": 500,
+   "growth": 6.7,
+   "levels": 8,
+   "text": "+1 thing hit by each swing"
+  },
+  {
+   "id": "footwork",
+   "name": "Footwork",
+   "price": 40,
+   "growth": 3.7,
+   "levels": 12,
+   "text": "-5% time between targets"
+  },
+  {
+   "id": "good_eye",
+   "name": "Good eye",
+   "price": 180,
+   "growth": 2.75,
+   "levels": 15,
+   "text": "+1% chance of a clean break, which pays 5x"
+  },
+  {
+   "id": "salvage_rate",
+   "name": "Salvage rate",
+   "price": 35,
+   "growth": 1.93,
+   "levels": 28,
+   "text": "+8% money for everything"
+  },
+  {
+   "id": "crew",
+   "name": "Crew",
+   "price": 6000,
+   "growth": 6.6,
+   "levels": 8,
+   "text": "one more worker, each adding 7% of your own rate"
+  }
+ ],
+ "tune_prices": [
+  0.15,
+  0.3,
+  0.55,
+  0.9
+ ],
+ "tune": 1.18,
+ "good_at": 1.5,
+ "gun_pay": 0.8,
+ "keep": 0.25,
+ "clearance": 0.5
+}

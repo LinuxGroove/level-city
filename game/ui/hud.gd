@@ -1,0 +1,377 @@
+class_name Hud
+extends CanvasLayer
+## What's on the screen while you work: money, how far down the district is,
+## the city still standing, your tools, and a tag on what you're looking at.
+
+const HINTS := [
+	["move", "forward", "Walk with WASD or the left stick. Any house will do."],
+	["swing", "swing", "Hold to keep swinging. Start with the crockery."],
+	["clipboard", "clipboard", "Spend it: Strength breaks bigger things."],
+	["van", "use", "The van sells tools. Gloves first."],
+]
+
+var site: Site
+var _root: Control
+var _money: Label
+var _strength: Label
+var _bar: ProgressBar
+var _percent: Label
+var _standing: Label
+var _tools: HBoxContainer
+var _tag: PanelContainer
+var _tag_name: Label
+var _tag_line: Label
+var _tag_bar: ProgressBar
+var _tag_edge: ColorRect
+var _chain: Label
+var _dot: PanelContainer
+var _dot_text: Label
+var _prompt: ActionPrompt
+var _hint: ActionPrompt
+var _count: Label
+var _card: PanelContainer
+var _card_col: VBoxContainer
+var _survey_tag: Label
+var _survey_plate: PanelContainer
+var _shown_money := 0.0
+var _target: Node3D
+var _bounce_for := 0.0
+var _dot_for := 0.0
+var _rack_key := ""
+var _count_left := 0.0
+
+
+func _ready() -> void:
+	layer = 5
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+	_top()
+	_tag_box()
+	_middle()
+	_bottom()
+	_shown_money = Game.progress.money
+	Game.progress.changed.connect(_refresh)
+	Game.earned.connect(func(_a, _w): _refresh())
+	Game.chain_changed.connect(_on_chain)
+	_refresh()
+	_district()
+
+
+func _place(c: Control, preset: Control.LayoutPreset, offset: Vector2) -> void:
+	_root.add_child(c)
+	c.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE)
+	c.grow_horizontal = Control.GROW_DIRECTION_BOTH if preset in [Control.PRESET_CENTER_TOP, Control.PRESET_CENTER, Control.PRESET_CENTER_BOTTOM] \
+			else Control.GROW_DIRECTION_BEGIN if preset in [Control.PRESET_TOP_RIGHT, Control.PRESET_BOTTOM_RIGHT] else Control.GROW_DIRECTION_END
+	c.position += offset
+
+
+func _top() -> void:
+	var left := SiteTheme.plate()
+	left.custom_minimum_size.x = 164
+	var a := VBoxContainer.new()
+	a.add_theme_constant_override("separation", 0)
+	left.add_child(a)
+	_money = SiteTheme.label("$0", 30, SiteTheme.YELLOW)
+	a.add_child(_money)
+	_strength = SiteTheme.label("", 14, SiteTheme.DIM)
+	a.add_child(_strength)
+	_place(left, Control.PRESET_TOP_LEFT, Vector2(22, 20))
+
+	var mid := SiteTheme.plate()
+	var b := VBoxContainer.new()
+	b.add_theme_constant_override("separation", 8)
+	mid.add_child(b)
+	var row := HBoxContainer.new()
+	b.add_child(row)
+	var where := SiteTheme.label(Catalog.district(0).name, 18)
+	where.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(where)
+	_percent = SiteTheme.label("", 18, SiteTheme.YELLOW)
+	row.add_child(_percent)
+	_bar = SiteTheme.bar(350)
+	b.add_child(_bar)
+	_place(mid, Control.PRESET_CENTER_TOP, Vector2(0, 20))
+
+	var right := SiteTheme.plate()
+	var c := VBoxContainer.new()
+	c.add_theme_constant_override("separation", 0)
+	right.add_child(c)
+	var t := SiteTheme.label("City", 14, SiteTheme.DIM)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	c.add_child(t)
+	_standing = SiteTheme.label("", 20)
+	c.add_child(_standing)
+	_place(right, Control.PRESET_TOP_RIGHT, Vector2(-22, 20))
+
+
+func _tag_box() -> void:
+	_tag = SiteTheme.plate(10)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_tag.add_child(row)
+	_tag_edge = ColorRect.new()
+	_tag_edge.custom_minimum_size.x = 5
+	row.add_child(_tag_edge)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	row.add_child(col)
+	_tag_name = SiteTheme.label("", 17)
+	col.add_child(_tag_name)
+	_tag_line = SiteTheme.label("", 16, SiteTheme.DIM, false)
+	col.add_child(_tag_line)
+	_tag_bar = SiteTheme.bar(150, 6)
+	col.add_child(_tag_bar)
+	_root.add_child(_tag)
+	_tag.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	_tag.offset_left = 54
+	_tag.offset_top = 22
+	_tag.visible = false
+
+
+func _middle() -> void:
+	var dot := Panel.new()
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s := SiteTheme.box(Color(1, 1, 1, 0.85), 0)
+	s.set_corner_radius_all(4)
+	s.border_color = Color(0, 0, 0, 0.5)
+	s.set_border_width_all(1)
+	dot.add_theme_stylebox_override("panel", s)
+	dot.custom_minimum_size = Vector2(6, 6)
+	_place(dot, Control.PRESET_CENTER, Vector2.ZERO)
+	_chain = SiteTheme.label("", 22)
+	_chain.add_theme_constant_override("outline_size", 6)
+	_chain.add_theme_color_override("font_outline_color", Color(0.1, 0.12, 0.18, 0.8))
+	_place(_chain, Control.PRESET_CENTER, Vector2(0, 120))
+	_count = SiteTheme.label("", 54, SiteTheme.YELLOW)
+	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_count.add_theme_constant_override("outline_size", 12)
+	_count.add_theme_color_override("font_outline_color", Color(0.1, 0.12, 0.18, 0.9))
+	_place(_count, Control.PRESET_CENTER, Vector2(0, -170))
+	_survey_tag = SiteTheme.label("", 17, SiteTheme.YELLOW, false)
+	_survey_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_survey_plate = SiteTheme.plate(10)
+	_survey_plate.visible = false
+	_survey_plate.add_child(_survey_tag)
+	_place(_survey_plate, Control.PRESET_CENTER_TOP, Vector2(0, 104))
+	_card = SiteTheme.plate(20)
+	_card_col = VBoxContainer.new()
+	_card.add_child(_card_col)
+	_card.visible = false
+	_place(_card, Control.PRESET_TOP_RIGHT, Vector2(-22, 116))
+
+
+func _bottom() -> void:
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_END
+	col.add_theme_constant_override("separation", 12)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(col)
+	col.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	col.offset_top = -300
+	col.offset_bottom = -20
+	_prompt = ActionPrompt.make("use", "Tools for sale", 32)
+	_hint = ActionPrompt.make("swing", "", 30)
+	for a: ActionPrompt in [_prompt, _hint]:
+		var p := SiteTheme.plate(8)
+		p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		p.visible = false
+		p.add_child(a)
+		col.add_child(p)
+	_dot = SiteTheme.plate(12)
+	_dot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_dot_text = SiteTheme.label("", 19, SiteTheme.TEXT, false)
+	_dot_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dot_text.custom_minimum_size.x = 620
+	_dot_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dot.add_child(_dot_text)
+	_dot.visible = false
+	col.add_child(_dot)
+	var holder := SiteTheme.plate(10)
+	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_tools = HBoxContainer.new()
+	_tools.add_theme_constant_override("separation", 6)
+	holder.add_child(_tools)
+	col.add_child(holder)
+
+
+# --- Keeping it up to date ------------------------------------------------------
+
+func _refresh() -> void:
+	_strength.text = "Strength %d" % Game.progress.strength()
+	var key := "%s|%s|%d" % [Game.progress.rack(), Game.progress.held, Game.progress.district]
+	if key != _rack_key:
+		_rack_key = key
+		_rack()
+	if _target and is_instance_valid(_target):
+		_tag_text()
+
+
+func _rack() -> void:
+	for c in _tools.get_children():
+		c.queue_free()
+	var next := false
+	for t: Dictionary in Catalog.tools():
+		var owned: bool = Game.progress.tools.has(t.id)
+		if not owned and (next or not Game.progress.on_sale(t.id)):
+			continue
+		var held: bool = t.id == Game.progress.held
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", SiteTheme.box(SiteTheme.YELLOW if held else SiteTheme.PLATE_LIGHT if owned else Color(SiteTheme.PLATE_LIGHT, 0.4), 8, 14))
+		p.custom_minimum_size = Vector2(108, 0)
+		var l := SiteTheme.label(t.name if owned else "%s\n%s" % [t.name, Rules.money(t.price)], 13, SiteTheme.NAVY if held else SiteTheme.TEXT if owned else SiteTheme.DIM)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		p.add_child(l)
+		_tools.add_child(p)
+		if not owned:
+			next = true
+
+
+func _district() -> void:
+	var done := Game.city.district_done(0)
+	_bar.value = done
+	_percent.text = ("%.1f%% down" if done < 0.1 else "%.0f%% down") % (done * 100.0)
+	_standing.text = "%d / %d standing" % [Game.city.standing(), Game.city.lots.size()]
+
+
+var _since := 0.0
+
+func _process(delta: float) -> void:
+	_shown_money = lerpf(_shown_money, Game.progress.money, minf(1.0, delta * 10.0))
+	if absf(_shown_money - Game.progress.money) < 0.6:
+		_shown_money = Game.progress.money
+	_money.text = Rules.money(_shown_money)
+	_bounce_for -= delta
+	if _dot_for > 0.0:
+		_dot_for -= delta
+		_dot.visible = _dot_for > 0.0
+	if _count_left > 0.0:
+		_count_left -= delta
+		_count.text = "Get clear!\n%d" % ceili(_count_left) if _count_left > 0.0 else ""
+	if _target and not is_instance_valid(_target):
+		show_target(null)
+	_since += delta
+	if _since > 0.5:
+		_since = 0.0
+		_district()
+		_hints()
+
+
+func _hints() -> void:
+	var p := Game.progress
+	(_prompt.get_parent() as Control).visible = site != null and site.at_van()
+	var show := ""
+	if p.broken.is_empty():
+		show = "swing" if site.nearest_house(site.player.global_position) and site.distance_to(site.nearest_house(site.player.global_position), site.player.global_position) < 0.5 else "move"
+	elif p.level("strength") == 0 and p.money >= 10.0:
+		show = "clipboard"
+	elif p.tools.size() == 1 and p.money >= 150.0:
+		show = "van"
+	(_hint.get_parent() as Control).visible = show != "" and not (_prompt.get_parent() as Control).visible
+	for h: Array in HINTS:
+		if h[0] == show:
+			_hint.set_action(h[1], h[2])
+
+
+func show_target(body: Node3D) -> void:
+	_target = body
+	_bounce_for = 0.0
+	_tag.visible = body != null
+	if body:
+		_tag_text()
+
+
+func _tag_text() -> void:
+	if _target.has_meta("protected"):
+		_tag.visible = true
+		_set_tag("Stays", "The trees and the lamps aren't on the list", SiteTheme.DIM, -1.0)
+		return
+	var house: House = _target.get_meta("house")
+	var row := house.row_of(_target)
+	if not house.can_hit(_target):
+		_tag.visible = false
+		return
+	_tag.visible = true
+	var why := Game.progress.blocked_by(row)
+	var name := house.name_of(_target)
+	var health := house.health(_target)
+	if why == "":
+		var worth: String = "" if row.value == 0 or row.building else Rules.money(row.value * (1.0 + 0.08 * Game.progress.level("salvage_rate"))) + "  "
+		_set_tag(name, worth + str(row.material).capitalize(), SiteTheme.GREEN, health if health < 1.0 else -1.0)
+	else:
+		var need := "Needs Strength %d" % int(row.strength)
+		if str(row["class"]) != "any":
+			need += ", " + str(row["class"])
+		var other := Game.progress.owned_tool_for(row)
+		if other != "":
+			need = "Try the " + str(Catalog.tool(other).name).to_lower()
+		_set_tag(name, need, SiteTheme.RED, -1.0)
+
+
+func _set_tag(title: String, line: String, colour: Color, health: float) -> void:
+	_tag_name.text = title
+	_tag_line.text = line
+	_tag_line.add_theme_color_override("font_color", colour if colour != SiteTheme.GREEN else SiteTheme.YELLOW)
+	_tag_edge.color = colour
+	_tag_bar.visible = health >= 0.0
+	_tag_bar.value = maxf(0.0, health)
+	_tag.reset_size()
+
+
+## A hit that did nothing: nudge the tag, which says why.
+func show_bounce(_row: Dictionary, _why: String) -> void:
+	if _bounce_for > 0.0 or not _tag.visible:
+		return
+	_bounce_for = 0.3
+	var home := _tag.position
+	var t := create_tween()
+	for x: float in [7.0, -5.0, 3.0, 0.0]:
+		t.tween_property(_tag, "position:x", home.x + x, 0.04)
+
+
+func _on_chain(chain: float) -> void:
+	_chain.text = "Chain x%.2f" % chain if chain > 1.04 else ""
+
+
+func say(who: String, text: String) -> void:
+	_dot_text.text = "%s:  %s" % [who, text]
+	_dot.visible = true
+	_dot_for = 3.0 + text.length() * 0.055
+
+
+func countdown(seconds: float) -> void:
+	_count_left = seconds
+
+
+func show_survey(on: bool) -> void:
+	_survey_tag.text = ""
+	if on and site:
+		var h := site.nearest_house(site.player.global_position)
+		if h and h.is_open:
+			_survey_tag.text = "%s   %s left inside\nTake %d more of the yellow walls to bring it down" % [h.lot.building.name,
+				Rules.money(h.lot.inside_left()), h.structure.needed() - h.structure.lost()]
+	_survey_plate.visible = _survey_tag.text != ""
+	_survey_plate.reset_size()
+
+
+func show_collapse(h: House, r: Dictionary) -> void:
+	for c in _card_col.get_children():
+		c.queue_free()
+	_card_col.add_child(SiteTheme.label("%s %d is down" % [h.lot.building.name, h.lot.number + 1], 20, SiteTheme.YELLOW))
+	for line: Array in [["The house", Rules.money(r.shell)], ["Broken by hand", "%d things" % r.stripped],
+			["Buried with it", "%d things, %s" % [r.buried, Rules.money(r.buried_pay)]]]:
+		var row := HBoxContainer.new()
+		var a := SiteTheme.label(line[0], 17, SiteTheme.DIM, false)
+		a.custom_minimum_size.x = 150
+		row.add_child(a)
+		row.add_child(SiteTheme.label(line[1], 17, SiteTheme.TEXT, false))
+		_card_col.add_child(row)
+	_card.visible = true
+	_card.modulate.a = 1.0
+	var t := create_tween()
+	t.tween_interval(9.0)
+	t.tween_property(_card, "modulate:a", 0.0, 0.6)
+	t.tween_callback(_card.hide)
+	_district()
