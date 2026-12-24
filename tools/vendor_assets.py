@@ -24,13 +24,16 @@ PROPS = "Fantasy Props MegaKit[Standard]/Exports/glTF"
 PEOPLE = "Universal Base Characters[Source]/Base Characters/Textures"
 
 KIT = """Brick_Plain_3 Brick_Window_Trim
-WhiteBrick_Plain_3 WhiteBrick_Window DoorFrame_MetalBrick DoorFrame_Trim Brick_InteriorWall_3
+WhiteBrick_Plain_3 WhiteBrick_Window WornBrick_Plain_3 WornBrick_Plain_4 WhiteBrick_Plain_4 Brick_Plain_4
+Brick_Window_Square_Single Marble_ShopWindow DoorFrame_Marble Trim_FirstFloor_Wall Cornice_WhiteBrick_Center
+Prop_Awning_Bakery Prop_Awning_Carmines Prop_Awning_Pub Prop_Awning Prop_Sign_Bakery Prop_Sign_Carmines Prop_Sign_Deli
+Prop_Sign_JadeGarden Prop_Sign_Mays DoorFrame_MetalBrick DoorFrame_Trim Brick_InteriorWall_3
 Floor_4x4 Floor_2x2 Roof_Slate_Center Roof_Slate_Window_1 Roof_Slate_Corner Roof_4x4
 Cornice_Trim_Center Prop_Planter_Small_Center Prop_ManholeCover Stairs_Entrance_Concrete""".split()
 # The kit's materials, less the ones only later districts need.
-KIT_TEXTURES = """T_RedBrick T_WhiteBrick T_Trim T_MetalConcrete T_RoofSlate T_Concrete T_Dirt
+KIT_TEXTURES = """T_WornBrick T_Shop_Signs T_Ornaments T_RedBrick T_WhiteBrick T_Trim T_MetalConcrete T_RoofSlate T_Concrete T_Dirt
 T_MarbleFloor T_CornerDamage T_Noise_Drips T_Concrete_Asphalt""".split()
-KIT_MATERIALS = """MI_RedBrick MI_RedBrick_Pale MI_WhiteBrick MI_InteriorWall MI_InteriorFloor MI_InteriorRoof
+KIT_MATERIALS = """MI_WornBrick MI_Shop_Signs MI_Awning MI_RedBrick MI_RedBrick_Pale MI_WhiteBrick MI_InteriorWall MI_InteriorFloor MI_InteriorRoof
 MI_Trim MI_Trim_Dark MI_Trim_Green MI_Trim_MetalConcrete MI_Roof_Slate MI_Asphalt MI_Concrete MI_Dirt""".split()
 PLANTS = """CommonTree_1 CommonTree_3 CommonTree_5 Pine_2 Bush_Common Bush_Common_Flowers Grass_Common_Tall
 Grass_Common_Short Grass_Wispy_Tall Flower_3_Group Flower_4_Group Fern_1""".split()
@@ -108,6 +111,7 @@ def main():
             shrink(q(PROPS, f"T_{n}_{k}.png"), out("props", f"T_{n}_{k}.webp"), 1024)
     for n in "Bark_DeadTree Bark_NormalTree Leaves_NormalTree Leaf_Pine Grass Flowers Leaves".split():
         shrink(q(NATURE, n + ".png"), out("nature", n + ".webp"), 512)
+    shrink(q(NATURE, "Rocks_Diffuse.png"), out("nature", "Rocks.webp"), 512)
     for who in ("Regular_Male_Light", "Regular_Male_Dark"):
         shrink(q(PEOPLE, f"T_{who}_BaseColor.png"), out("people", f"{who}.webp"), 1024)
     shrink(q(PEOPLE, "T_Regular_Male_Normal.png"), out("people", "Regular_Male_Normal.webp"), 1024)
@@ -120,9 +124,6 @@ def main():
     for n in ("smoke_04",):
         for f in glob.glob(os.path.join(a.kenney, "2D assets/Particle Pack/PNG (Transparent)", n + ".png")):
             shrink(f, out("particles", n + ".webp"), 256)
-    for n in ("Kenney Future", "Kenney Future Narrow"):
-        os.makedirs(out("fonts"), exist_ok=True)
-        shutil.copy(os.path.join(a.kenney, "Other/Fonts", n + ".ttf"), out("fonts", n.replace(" ", "") + ".ttf"))
 
 
 main()

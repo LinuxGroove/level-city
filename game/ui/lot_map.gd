@@ -1,6 +1,6 @@
 class_name LotMap
 extends Control
-## Maple Court from above: every lot, coloured by what's left of it.
+## The district from above: every lot, coloured by what's left of it.
 
 var site: Site
 
@@ -10,18 +10,22 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	var from := Vector2(Street.WEST, Street.NORTH)
-	var span := Vector2(Street.EAST, Street.SOUTH) - from
+	var place := Game.progress.place
+	var bounds := Street.bounds(place)
+	var from := bounds.position
+	var span := bounds.size
 	var k := minf(size.x / span.x, (size.y - 34) / span.y)
 	var off := Vector2((size.x - span.x * k) / 2, 0)
 	var at := func(p: Vector3) -> Vector2: return off + (Vector2(p.x, p.z) - from) * k
 	draw_rect(Rect2(off, span * k), Color("384a34"))
-	for s in Street.STREETS:
-		draw_rect(Rect2(at.call(Vector3(-72, 0, s * Street.APART - 2)), Vector2(132, 4) * k), Color("596070"))
-	draw_rect(Rect2(at.call(Vector3(-68, 0, 0)), Vector2(4, 120) * k), Color("596070"))
-	for lot in Game.city.in_district(0):
-		var c: Vector2 = at.call(Street.lot_xform(lot.number).origin)
-		var box := Rect2(c - Vector2(4, 6) * k, Vector2(8, 12) * k)
+	var long: float = Street.PLACES[place].east + 72.0
+	for s in Street.streets(place):
+		draw_rect(Rect2(at.call(Vector3(-72, 0, s * Street.APART - 2)), Vector2(long, 4) * k), Color("596070"))
+	draw_rect(Rect2(at.call(Vector3(-68, 0, 0)), Vector2(4, (Street.streets(place) - 1) * Street.APART) * k), Color("596070"))
+	for lot in Game.city.in_district(place):
+		var c: Vector2 = at.call(Street.lot_xform(place, lot.number).origin)
+		var half := lot.get_plan().half
+		var box := Rect2(c - half * k, half * 2 * k)
 		if lot.down:
 			draw_rect(box, Color("7ddc84"), false, 2.0)
 		else:

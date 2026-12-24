@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bq1f66vjtn42x"
-path="res://.godot/imported/KenneyFuture.ttf-50751590cde6f41c71d3c5bda8886d75.fontdata"
+uid="uid://qtnmas4dsnfu"
+path="res://.godot/imported/LevelBestSign.ttf-cd8eb0b3957494d9186be5a390685f3b.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/KenneyFuture.ttf"
-dest_files=["res://.godot/imported/KenneyFuture.ttf-50751590cde6f41c71d3c5bda8886d75.fontdata"]
+source_file="res://assets/fonts/LevelBestSign.ttf"
+dest_files=["res://.godot/imported/LevelBestSign.ttf-cd8eb0b3957494d9186be5a390685f3b.fontdata"]
 
 [params]
 

@@ -62,16 +62,28 @@ def sledge():
     return merge([(handle, 0), (grip, 1), (head, 2)] + [(f, 3) for f in faces]), ["handle", "grip", "iron", "steel"]
 
 
+def gun(path, scale, grip):
+    """A gun from the Ultimate Gun Pack: `grip` (as it comes, in metres) at
+    the origin, and turned so that it points where a tool's working face does."""
+    c.empty()
+    bm, mats = c.load(path, scale)
+    bm.transform(Matrix.Rotation(-math.pi / 2, 4, "Z") @ Matrix.Translation(-Vector(grip)))
+    return bm, ["gun_" + m for m in mats]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--quaternius", required=True)
     ap.add_argument("--kenney", required=True)
     a = ap.parse_args()
     props = os.path.join(os.path.abspath(a.quaternius), "Fantasy Props MegaKit[Standard]/Exports/glTF/%s.gltf")
+    guns = os.path.join(os.path.abspath(a.quaternius), "Ultimate Gun Pack by Quaternius/OBJ/%s.obj")
     for name, made in (
             ("axe", lambda: headed(props % "Axe_Bronze", 0.85, 0.16, 0.5, math.pi / 2)),
             ("pickaxe", lambda: headed(props % "Pickaxe_Bronze", 0.72, 0.18, 0.6, math.pi / 2)),
-            ("sledgehammer", sledge)):
+            ("sledgehammer", sledge),
+            ("pistol", lambda: gun(guns % "Pistol_1", 0.12, (-0.012, 0, -0.012))),
+            ("shotgun", lambda: gun(guns % "Shotgun_1", 0.17, (-0.02, 0, -0.035)))):
         bm, mats = made()
         c.add(bm, name, mats, centre=False)
         c.save("assets/tools/%s.glb" % name)

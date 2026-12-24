@@ -74,7 +74,9 @@ func _text(text: String) -> void:
 
 func show_main() -> void:
 	_clear()
-	_col.add_child(SiteTheme.label(GameConfig.TITLE.replace(" ", "\n"), 76, SiteTheme.YELLOW))
+	var name := SiteTheme.label(GameConfig.TITLE.replace(" ", "\n"), 104, SiteTheme.YELLOW)
+	name.add_theme_constant_override("line_spacing", -26)
+	_col.add_child(name)
 	_col.add_child(SiteTheme.label("%d buildings left to knock down" % Game.city.standing(), 18, SiteTheme.DIM, false))
 	_col.add_child(Control.new())
 	if Game.saving and Game.has_save():

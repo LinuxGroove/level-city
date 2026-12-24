@@ -88,12 +88,20 @@ const SPOTS := {
 	"tree_stump": [[-2.6, 0, -9.0, 20, 0]],
 	"dead_tree": [[2.9, 0, -10.6, 0, 0], [-3.6, 0, -13.2, 140, 0]],
 }
-const PLATE_STEP := 0.022
+## How far apart things in a pile are.
+const STEPS := {"dinner_plate": 0.022, "shopping_basket": 0.09}
+const OUTSIDE := ["dead_tree", "tree_stump", "garden_boulder", "shop_window", "awning", "shop_sign"]
 
-## {model, kind: wall|window|door|floor|roof|doorway, xform, support, width, storey}
+## {model, kind: wall|window|door|floor|roof|doorway|post|cornice, xform, support, width, tall, storey}
 var panels: Array[Dictionary] = []
 ## {id, xform, on: the index of the thing it stands on, or -1, storey}
+## It may also have mesh and mesh_scale (a kit model to show instead), scale,
+## and outside: true for what you can see from the street.
 var things: Array[Dictionary] = []
+var half := Vector2(HALF_W, HALF_D)   ## Half its width and depth.
+var tall := 9.0
+var upstairs := STOREY                ## How high the first floor is.
+var stairs := true
 var mirror := 1.0
 var family := {}
 
@@ -102,18 +110,26 @@ func _init(lot: Lot) -> void:
 	var rnd := RandomNumberGenerator.new()
 	rnd.seed = hash([City.SEED, lot.index])
 	mirror = -1.0 if rnd.randf() < 0.5 else 1.0
+	_build(lot, rnd)
+
+
+func _build(lot: Lot, rnd: RandomNumberGenerator) -> void:
 	family = FAMILIES[rnd.randi() % FAMILIES.size()]
 	_shell()
 	_doorways()
-	_things(lot, rnd)
+	_things(lot, rnd, SPOTS)
+
+
+func floor_y(storey: int) -> float:
+	return upstairs * storey
 
 
 func _at(x: float, y: float, z: float, yaw: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(yaw * mirror)), Vector3(x * mirror, y, z))
 
 
-func _panel(model: String, kind: String, xform: Transform3D, storey: int, width := 2.0) -> void:
-	panels.append({"model": model, "kind": kind, "xform": xform, "storey": storey, "width": width,
+func _panel(model: String, kind: String, xform: Transform3D, storey: int, width := 2.0, high := 3.0) -> void:
+	panels.append({"model": model, "kind": kind, "xform": xform, "storey": storey, "width": width, "tall": high,
 		"support": storey == 0 and kind in ["wall", "window", "door"]})
 
 
@@ -172,9 +188,11 @@ func _doorways() -> void:
 		_panel("", "doorway", _at(d[0], d[1] * STOREY, d[2], d[3]), d[1])
 
 
-func _things(lot: Lot, rnd: RandomNumberGenerator) -> void:
+func _things(lot: Lot, rnd: RandomNumberGenerator, spots: Dictionary) -> void:
 	var first := {}
 	for id: String in _order(lot.counts):
+		if id == "shopfront_wall":
+			continue    # ShopPlan puts these up last.
 		first[id] = things.size()
 		var n: int = lot.counts[id]
 		var before := things.size()
@@ -182,17 +200,18 @@ func _things(lot: Lot, rnd: RandomNumberGenerator) -> void:
 			for s: Array in (ROOM_WALLS if id == "room_wall" else DOORWAYS).slice(0, n):
 				things.append({"id": id, "xform": _at(s[0], s[1] * STOREY, s[2], s[3]), "on": -1, "storey": s[1]})
 		else:
-			for s: Array in SPOTS.get(id, []):
+			for s: Array in spots.get(id, []):
 				var on := -1
-				if s.size() > 5:
+				if s.size() > 5 and s[5] != "":
 					var ref: PackedStringArray = str(s[5]).split(":")
 					on = first[ref[0]] + int(ref[1])
 				for k: int in (s[6] if s.size() > 6 else 1):
 					if things.size() - before == n:
 						break
 					var wobble := rnd.randf_range(-6, 6) if on >= 0 and id != "row_of_books" else 0.0
-					things.append({"id": id, "xform": _at(s[0], s[4] * STOREY + s[1] + k * PLATE_STEP, s[2], s[3] + wobble),
-						"on": things.size() - 1 if k > 0 else on, "storey": s[4]})
+					things.append({"id": id, "xform": _at(s[0], floor_y(s[4]) + s[1] + k * float(STEPS.get(id, 0.022)), s[2], s[3] + wobble),
+						"on": things.size() - 1 if k > 0 else on, "storey": s[4],
+						"outside": id in OUTSIDE})
 		if things.size() - before != n:
 			push_error("House %d has room for %d of %d %s" % [lot.index, things.size() - before, n, id])
 

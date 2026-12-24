@@ -1,8 +1,9 @@
 class_name SiteTheme
 extends RefCounted
 ## Level Best's look for the shared theme: flat navy plates and hi-vis yellow,
-## like the signs on a site hoarding. Kenney Future for the signs, and Godot's
-## own plain face for anything longer than a few words.
+## like the signs on a site hoarding. Both typefaces are the game's own (see
+## tools/font/make_font.py): Sign for headings, buttons and money, Text for
+## anything longer than a few words.
 
 const TEXT := Color("f3f1ea")
 const DIM := Color("a4acc0")
@@ -13,8 +14,8 @@ const NAVY := Color("1d2233")
 const PLATE := Color(0.114, 0.133, 0.2, 0.9)
 const PLATE_LIGHT := Color("2b3249")
 
-static var sign_font: Font = load("res://addons/linuxgroove/ui/fonts/Kenney Future.ttf")
-static var text_font: Font = ThemeDB.fallback_font
+static var sign_font := _face("Sign")
+static var text_font := _face("Text")
 
 
 static func apply(root: Window, base_size := 22) -> void:
@@ -44,6 +45,14 @@ static func apply(root: Window, base_size := 22) -> void:
 	ThemeDB.get_default_theme().merge_with(t)
 	ThemeDB.get_default_theme().default_font = t.default_font
 	ThemeDB.get_default_theme().default_font_size = t.default_font_size
+
+
+## One of the game's typefaces, with Godot's own behind it for anything they
+## don't have, such as accents in a player's name.
+static func _face(cut: String) -> Font:
+	var f: FontFile = load("res://assets/fonts/LevelBest%s.ttf" % cut)
+	f.fallbacks = [ThemeDB.fallback_font]
+	return f
 
 
 static func _buttons(t: Theme, type: String, bg: Color, ink: Color) -> void:

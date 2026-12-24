@@ -4,6 +4,7 @@ extends Node
 ## Developer shortcuts (after `--`):
 ##   --play               straight into Maple Court, as a new game that isn't saved
 ##   --money=5000         with this much
+##   --place=1            in Market Row, with its permit
 ##   --playtest           record a play test (see LGPlaytest)
 ##   --set=section/key=value   any setting, for one run
 
@@ -22,6 +23,9 @@ func _ready() -> void:
 		for a in args:
 			if a.begins_with("--money="):
 				Game.progress.money = float(a.trim_prefix("--money="))
+			elif a.begins_with("--place="):
+				Game.progress.place = clampi(int(a.trim_prefix("--place=")), 0, Catalog.BUILT - 1)
+				Game.progress.district = Game.progress.place
 		LGScenes.change_scene("res://game/world/site.tscn")
 		return
 	LGScenes.change_scene("res://game/ui/title.tscn")

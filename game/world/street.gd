@@ -1,46 +1,72 @@
 class_name Street
 extends Node3D
-## Maple Court: three streets of twenty houses with a road joining them, the
-## gardens, the trees that stay, and the city on the skyline. Everything but
-## the houses, which Site puts on their lots.
+## A district's streets with a road joining them, the gardens or the paving,
+## the trees that stay, and the city on the skyline. Everything but the
+## buildings, which Site puts on their lots.
+##
+## Maple Court is three streets of twenty houses. Market Row is four of
+## sixteen shops, in pairs, brick to brick, with a gap between pairs so that
+## every shop's glass side can be seen.
 
-const HOUSES_A_SIDE := 10
+const PLACES := [
+	{"a_side": 10, "streets": 3, "east": 60.0},
+	{"a_side": 8, "streets": 4, "east": 108.0},
+]
 const PITCH := 12.0
-const STREETS := 3
+## Middle to middle of two pairs of shops, and of the shops in a pair.
+const PAIRS := 42.0
+const PAIR := 17.0
 const APART := 60.0
 const SETBACK := 15.0
 ## The tile's pavement is this far up its own model.
 const TILE := Vector3(6, 3, 6)
 const TILE_DROP := -0.45
 const KERB := 0.15
+const START := -60.0
 const WEST := -76.0
-const EAST := 62.0
 const NORTH := -33.0
-const SOUTH := 153.0
+
+var place := 0
 
 
-## Where a Maple Court lot is.
-static func lot_xform(number: int) -> Transform3D:
+static func streets(place_in: int) -> int:
+	return PLACES[place_in].streets
+
+
+## What the hoarding goes round, seen from above.
+static func bounds(place_in: int) -> Rect2:
+	return Rect2(WEST, NORTH, PLACES[place_in].east + 2.0 - WEST, (streets(place_in) - 1) * APART + 33.0 - NORTH)
+
+
+## Where a lot is.
+static func lot_xform(place_in: int, number: int) -> Transform3D:
+	var row: int = PLACES[place_in].a_side * 2
 	@warning_ignore("integer_division")
-	var street := number / (HOUSES_A_SIDE * 2)
-	var i := number % (HOUSES_A_SIDE * 2)
+	var street := number / row
+	var south := number % 2 == 1
 	@warning_ignore("integer_division")
-	var x := -54.0 + PITCH * (i / 2)
-	var south := i % 2 == 1
+	var i := number % row / 2
+	var x := START + PITCH * (i + 0.5)
+	if place_in == 1:
+		@warning_ignore("integer_division")
+		x = START + PAIRS * (i / 2 + 0.5) + PAIR * (i % 2 - 0.5)
 	return Transform3D(Basis(Vector3.UP, PI if south else 0.0), Vector3(x, 0, street * APART + (SETBACK if south else -SETBACK)))
 
 
 ## The spot by the kerb nearest to `point`, facing along the street.
-static func parking_near(point: Vector3) -> Transform3D:
-	var z := clampf(roundf(point.z / APART), 0, STREETS - 1) * APART
-	return Transform3D(Basis(Vector3.UP, PI / 2), Vector3(clampf(point.x, -56, 52), -KERB, z + 0.7))
+static func parking_near(place_in: int, point: Vector3) -> Transform3D:
+	var z := clampf(roundf(point.z / APART), 0, streets(place_in) - 1) * APART
+	return Transform3D(Basis(Vector3.UP, PI / 2), Vector3(clampf(point.x, -56, PLACES[place_in].east - 8.0), -KERB, z + 0.7))
 
 
 func _ready() -> void:
 	_sky()
 	_ground()
 	_roads()
-	_planting()
+	if place == 0:
+		_planting()
+	else:
+		_market()
 	_hoarding()
 	_skyline()
 
@@ -97,10 +123,15 @@ func _ground() -> void:
 	body.collision_layer = Layers.WORLD
 	body.collision_mask = 0
 	add_child(body)
-	Kit.box_shape(body, Vector3(400, 2, 400), Vector3(0, -1 - KERB, 60))
-	var rows := [[-140.0, -2.0], [2.0, 58.0], [62.0, 118.0], [122.0, 260.0]]
+	Kit.box_shape(body, Vector3(500, 2, 500), Vector3(0, -1 - KERB, 90))
+	var east: float = PLACES[place].east
+	var last := (streets(place) - 1) * APART
+	var rows := [[-140.0, -2.0]]
+	for s in streets(place) - 1:
+		rows.append([s * APART + 2.0, (s + 1) * APART - 2.0])
+	rows.append([last + 2.0, last + 140.0])
 	for r: Array in rows:
-		for c: Array in [[-140.0, -68.0], [-64.0, 140.0]]:
+		for c: Array in [[-140.0, -68.0], [-64.0, east + 80.0]]:
 			_slab(body, c[0], c[1], r[0], r[1])
 	var grass := StandardMaterial3D.new()
 	grass.albedo_color = Color("60793f")
@@ -109,8 +140,18 @@ func _ground() -> void:
 	grass.uv1_world_triplanar = true
 	grass.uv1_scale = Vector3.ONE * 0.22
 	grass.roughness = 1.0
-	var quads := [Rect2(-60, 6, 120, 48), Rect2(-60, 66, 120, 48), Rect2(-700, -700, 1500, 694), Rect2(-700, 126, 1500, 700),
-		Rect2(-700, -6, 628, 132), Rect2(60, -6, 700, 132)]
+	var paved := 39.0 if place == 1 else 0.0    # How far the paving goes past the end streets.
+	var quads := [Rect2(-700, -700, 1500, 694 - paved), Rect2(-700, last + 6 + paved, 1500, 700),
+		Rect2(-700, -6 - paved, 628, last + 12 + paved * 2), Rect2(east, -6 - paved, 700, last + 12 + paved * 2)]
+	if place == 0:
+		for s in streets(place) - 1:
+			quads.append(Rect2(START, s * APART + 6, east - START, 48))
+	else:
+		for s in streets(place):
+			for side: float in [-1.0, 1.0]:
+				# Paving to the backs of the shops, then the yards.
+				_flat(Rect2(START, s * APART + (6.0 if side > 0.0 else -21.5), east - START, 15.5), "paving")
+				_flat(Rect2(START, s * APART + (21.5 if side > 0.0 else -45.0), east - START, 23.5 if side < 0.0 or s == streets(place) - 1 else 15.0), "yard")
 	for q: Rect2 in quads:
 		var m := PlaneMesh.new()
 		m.size = q.size
@@ -119,6 +160,16 @@ func _ground() -> void:
 		mi.mesh = m
 		mi.position = Vector3(q.get_center().x, -0.01, q.get_center().y)
 		add_child(mi)
+
+
+func _flat(q: Rect2, mat: String) -> void:
+	var m := PlaneMesh.new()
+	m.size = q.size
+	m.material = Mats.of(mat)
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.position = Vector3(q.get_center().x, -0.008 if mat == "paving" else -0.012, q.get_center().y)
+	add_child(mi)
 
 
 ## A block of pavement and gardens, with a kerb you can walk up.
@@ -141,19 +192,21 @@ func _roads() -> void:
 	var cross: Array[Transform3D] = []
 	var across := Basis(Vector3.UP, PI / 2).scaled(TILE)
 	var plain := Basis.IDENTITY.scaled(TILE)
-	for s in STREETS:
+	var tiles := roundi((PLACES[place].east - START) / PITCH)
+	for s in streets(place):
 		cross.append(Transform3D(plain, Vector3(-66, TILE_DROP, s * APART)))
-		for i in HOUSES_A_SIDE:
+		for i in tiles:
 			straight.append(Transform3D(plain, Vector3(-54 + PITCH * i, TILE_DROP, s * APART)))
-		if s < STREETS - 1:
+		if s < streets(place) - 1:
 			for i in 4:
 				straight.append(Transform3D(across, Vector3(-66, TILE_DROP, s * APART + 12 * (i + 1))))
 	many(self, Kit.mesh("res://assets/street/Street_Straight.obj"), straight)
 	many(self, Kit.mesh("res://assets/street/Street_4Way.obj"), cross)
 	var lamps: Array[Transform3D] = []
 	var covers: Array[Transform3D] = []
-	for s in STREETS:
-		for i in 5:
+	for s in streets(place):
+		@warning_ignore("integer_division")
+		for i in tiles / 2:
 			for side: float in [-1.0, 1.0]:
 				var at := Vector3(-48 + 24 * i + 12 * (side + 1) / 2, 0, s * APART + side * 2.7)
 				lamps.append(Transform3D(Basis(Vector3.UP, PI / 2).scaled(Vector3.ONE * 4.6), at))
@@ -170,7 +223,8 @@ func _planting() -> void:
 	var tufts: Array[Transform3D] = []
 	var flowers: Array[Transform3D] = []
 	var hedge: Array[Transform3D] = []
-	for s in STREETS:
+	const HOUSES_A_SIDE := 10
+	for s in streets(place):
 		for i in HOUSES_A_SIDE + 1:
 			for side: float in [-1.0, 1.0]:
 				var x := -60.0 + PITCH * i
@@ -201,16 +255,49 @@ func _planting() -> void:
 	many(self, Kit.nature("Bush_Common"), hedge)
 
 
+## Market Row: trees in the pavement, planters by the gaps, and weeds coming up
+## through the yards.
+func _market() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 21
+	var trees: Array[Transform3D] = []
+	var weeds: Array[Transform3D] = []
+	var bushes: Array[Transform3D] = []
+	var planters: Array[Transform3D] = []
+	var east: float = PLACES[place].east
+	for s in streets(place):
+		for side: float in [-1.0, 1.0]:
+			for i in 5:
+				# At the gaps between pairs, clear of anybody's glass.
+				var at := Vector3(clampf(START + PAIRS * i, START + 2.0, east - 2.0), 0, s * APART + side * 7.4)
+				trees.append(_spun(at, r, 0.62, 0.78))
+				_post(at, 0.22)
+				for k: float in [-1.6, 1.6]:
+					var b := Vector3(at.x + k, 0, s * APART + side * 11.5)
+					if b.x > START and b.x < east:
+						planters.append(Transform3D(Basis.IDENTITY, b + Vector3(0, 0.2, 0)))
+						bushes.append(_spun(b + Vector3(0, 0.3, 0), r, 0.3, 0.4))
+			for i in 260:
+				weeds.append(_spun(Vector3(r.randf_range(START, east), 0, s * APART + side * r.randf_range(22, 29.5)), r, 0.12, 0.34))
+	many(self, Kit.nature("CommonTree_3"), trees)
+	many(self, Kit.nature("Grass_Common_Short"), weeds, 70.0)
+	many(self, Kit.nature("Bush_Common"), bushes)
+	many(self, Kit.box_mesh(Vector3(1.1, 0.55, 1.1), "Grey"), planters)
+
+
 ## The hoarding round the whole job, and what stops you walking off it.
 func _hoarding() -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = Layers.WORLD | Layers.PROTECTED
 	body.collision_mask = 0
 	add_child(body)
-	var mid := Vector3((WEST + EAST) / 2, 0, (NORTH + SOUTH) / 2)
-	var size := Vector3(EAST - WEST, 0, SOUTH - NORTH)
-	for w: Array in [[Vector3(size.x, 2.2, 0.08), Vector3(mid.x, 1.0, NORTH)], [Vector3(size.x, 2.2, 0.08), Vector3(mid.x, 1.0, SOUTH)],
-			[Vector3(0.08, 2.2, size.z), Vector3(WEST, 1.0, mid.z)], [Vector3(0.08, 2.2, size.z), Vector3(EAST, 1.0, mid.z)]]:
+	var round_it := bounds(place)
+	var mid := Vector3(round_it.get_center().x, 0, round_it.get_center().y)
+	var size := Vector3(round_it.size.x, 0, round_it.size.y)
+	var south := round_it.end.y
+	var east := round_it.end.x
+	for w: Array in [[Vector3(size.x, 2.2, 0.08), Vector3(mid.x, 1.0, NORTH)], [Vector3(size.x, 2.2, 0.08), Vector3(mid.x, 1.0, south)],
+			[Vector3(0.08, 2.2, size.z), Vector3(WEST, 1.0, mid.z)], [Vector3(0.08, 2.2, size.z), Vector3(east, 1.0, mid.z)]]:
 		Kit.box_shape(body, w[0] + Vector3(0.3, 12, 0.3), w[1] + Vector3(0, 6, 0))
 		for band: Array in [[1.7, 0.95, "2b3f63"], [0.36, 2.02, "ffc42e"]]:
 			var m := BoxMesh.new()

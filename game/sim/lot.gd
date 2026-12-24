@@ -10,6 +10,7 @@ var counts := {}            ## Thing id: how many it started with.
 var gone := {}              ## HousePlan thing index: true.
 var walls_gone := {}        ## HousePlan panel index: true.
 var glass_gone := {}        ## HousePlan panel index: true.
+var out := {}               ## Thing index: true while it's in your hands or in the air. Not saved.
 var down := false
 var cleared_at := -1.0      ## Progress.played when the rubble was cleared; -1 before.
 var plan: HousePlan
@@ -32,24 +33,24 @@ func worth_left() -> float:
 	return 0.0 if down else float(building.value) + inside_left()
 
 
-## The worth of the things not broken yet.
-func inside_left() -> float:
+## The worth of the things not broken yet; `here` leaves out what you've carried off.
+func inside_left(here := false) -> float:
 	if down:
 		return 0.0
 	var v := 0.0
 	for i in get_plan().things.size():
-		if not gone.has(i):
+		if not gone.has(i) and not (here and out.has(i)):
 			v += Catalog.thing(plan.things[i].id).value
 	return v
 
 
-func things_left() -> int:
-	return 0 if down else get_plan().things.size() - gone.size()
+func things_left(here := false) -> int:
+	return 0 if down else get_plan().things.size() - gone.size() - (out.size() if here else 0)
 
 
 func get_plan() -> HousePlan:
 	if plan == null:
-		plan = HousePlan.new(self)
+		plan = ShopPlan.new(self) if building.id == "corner_shop" else HousePlan.new(self)
 	return plan
 
 

@@ -8,6 +8,9 @@ const HINTS := [
 	["swing", "swing", "Hold to keep swinging. Start with the crockery."],
 	["clipboard", "clipboard", "Spend it: Strength breaks bigger things."],
 	["van", "use", "The van sells tools. Gloves first."],
+	["heavy", "heavy", "Hold to wind up a heavy swing, then let go. It'll break this."],
+	["lift", "use", "Pick it up. It breaks what it hits."],
+	["throw", "heavy", "Hold to aim, let go to throw."],
 ]
 
 var site: Site
@@ -39,6 +42,8 @@ var _bounce_for := 0.0
 var _dot_for := 0.0
 var _rack_key := ""
 var _count_left := 0.0
+var _wind_bar: ProgressBar
+var _rounds: Label
 
 
 func _ready() -> void:
@@ -54,6 +59,7 @@ func _ready() -> void:
 	_shown_money = Game.progress.money
 	Game.progress.changed.connect(_refresh)
 	Game.earned.connect(func(_a, _w): _refresh())
+	refresh_hands.call_deferred()
 	Game.chain_changed.connect(_on_chain)
 	_refresh()
 	_district()
@@ -85,7 +91,7 @@ func _top() -> void:
 	mid.add_child(b)
 	var row := HBoxContainer.new()
 	b.add_child(row)
-	var where := SiteTheme.label(Catalog.district(0).name, 18)
+	var where := SiteTheme.label(Catalog.district(Game.progress.place).name, 18)
 	where.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(where)
 	_percent = SiteTheme.label("", 18, SiteTheme.YELLOW)
@@ -140,6 +146,12 @@ func _middle() -> void:
 	dot.add_theme_stylebox_override("panel", s)
 	dot.custom_minimum_size = Vector2(6, 6)
 	_place(dot, Control.PRESET_CENTER, Vector2.ZERO)
+	_wind_bar = SiteTheme.bar(90, 6)
+	_wind_bar.visible = false
+	_place(_wind_bar, Control.PRESET_CENTER, Vector2(0, 26))
+	_rounds = SiteTheme.label("", 20)
+	_rounds.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_place(_rounds, Control.PRESET_BOTTOM_RIGHT, Vector2(-26, -26))
 	_chain = SiteTheme.label("", 22)
 	_chain.add_theme_constant_override("outline_size", 6)
 	_chain.add_theme_color_override("font_outline_color", Color(0.1, 0.12, 0.18, 0.8))
@@ -204,6 +216,7 @@ func _refresh() -> void:
 	if key != _rack_key:
 		_rack_key = key
 		_rack()
+	refresh_hands()
 	if _target and is_instance_valid(_target):
 		_tag_text()
 
@@ -214,6 +227,8 @@ func _rack() -> void:
 	var next := false
 	for t: Dictionary in Catalog.tools():
 		var owned: bool = Game.progress.tools.has(t.id)
+		if not Progress.usable(t):
+			continue
 		if not owned and (next or not Game.progress.on_sale(t.id)):
 			continue
 		var held: bool = t.id == Game.progress.held
@@ -230,7 +245,7 @@ func _rack() -> void:
 
 
 func _district() -> void:
-	var done := Game.city.district_done(0)
+	var done := Game.city.district_done(Game.progress.place)
 	_bar.value = done
 	_percent.text = ("%.1f%% down" if done < 0.1 else "%.0f%% down") % (done * 100.0)
 	_standing.text = "%d / %d standing" % [Game.city.standing(), Game.city.lots.size()]
@@ -250,6 +265,9 @@ func _process(delta: float) -> void:
 	if _count_left > 0.0:
 		_count_left -= delta
 		_count.text = "Get clear!\n%d" % ceili(_count_left) if _count_left > 0.0 else ""
+	if site and site.player:
+		_wind_bar.visible = site.player.wound > Player.HARDLY
+		_wind_bar.value = site.player.wound
 	if _target and not is_instance_valid(_target):
 		show_target(null)
 	_since += delta
@@ -269,10 +287,35 @@ func _hints() -> void:
 		show = "clipboard"
 	elif p.tools.size() == 1 and p.money >= 150.0:
 		show = "van"
+	elif site.player.carry.full():
+		show = "throw" if int(p.notes.get("threw", 0)) < 3 else ""
+	elif Carry.can_take(_target):
+		show = "lift" if int(p.notes.get("threw", 0)) < 3 else ""
+	elif _needs_heavy() and int(p.notes.get("heavy", 0)) < 3:
+		show = "heavy"
 	(_hint.get_parent() as Control).visible = show != "" and not (_prompt.get_parent() as Control).visible
 	for h: Array in HINTS:
 		if h[0] == show:
 			_hint.set_action(h[1], h[2])
+
+
+## Whether what you're looking at would give to a heavy swing and nothing less.
+func _needs_heavy() -> bool:
+	if _target == null or not is_instance_valid(_target) or not _target.has_meta("house") or site.player.armed():
+		return false
+	var h: House = _target.get_meta("house")
+	var row := h.row_of(_target)
+	return h.can_hit(_target) and Game.progress.blocked_by(row) == "strength" and Game.progress.blocked_by(row, 1.0) == ""
+
+
+## Shots left, or how to put down what you're carrying.
+func refresh_hands() -> void:
+	if site == null or site.player == null:
+		return
+	var p := site.player
+	_rounds.text = "" if not p.armed() else "%d / %d" % [p.rounds_left(), Player.MAGS[Game.progress.held]] if p._reloading <= 0.0 else "Reloading"
+	_rounds.reset_size()
+	_rounds.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 26)
 
 
 func show_target(body: Node3D) -> void:
@@ -307,6 +350,8 @@ func _tag_text() -> void:
 		var other := Game.progress.owned_tool_for(row)
 		if other != "":
 			need = "Try the " + str(Catalog.tool(other).name).to_lower()
+		if other == "" and _needs_heavy():
+			need = "Needs a heavy swing"
 		_set_tag(name, need, SiteTheme.RED, -1.0)
 
 
@@ -360,7 +405,7 @@ func show_collapse(h: House, r: Dictionary) -> void:
 	for c in _card_col.get_children():
 		c.queue_free()
 	_card_col.add_child(SiteTheme.label("%s %d is down" % [h.lot.building.name, h.lot.number + 1], 20, SiteTheme.YELLOW))
-	for line: Array in [["The house", Rules.money(r.shell)], ["Broken by hand", "%d things" % r.stripped],
+	for line: Array in [["The building", Rules.money(r.shell)], ["Broken by hand", "%d things" % r.stripped],
 			["Buried with it", "%d things, %s" % [r.buried, Rules.money(r.buried_pay)]]]:
 		var row := HBoxContainer.new()
 		var a := SiteTheme.label(line[0], 17, SiteTheme.DIM, false)

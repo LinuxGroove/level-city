@@ -7,7 +7,7 @@ const SOUNDS := {
 	"wood": ["impactWood_medium", "impactPlank_medium", "impactWood_heavy"], "metal": ["impactMetal_medium", "impactTin_medium"],
 	"brick": ["impactMining", "stoneHit"], "plaster": ["impactSoft_heavy", "impactMining"], "paper": ["impactSoft_medium"],
 	"bounce": ["impactGeneric_light"], "punch": ["impactPunch_medium"], "swing": ["woosh"], "money": ["chips-stack-"],
-	"collapse": ["stonesHit", "impactMining", "stoneDragHit"], "buy": ["confirmation"], "no": ["error"],
+	"collapse": ["stonesHit", "impactMining", "stoneDragHit"], "buy": ["confirmation"], "pistol": ["pistol"], "shotgun": ["shotgun"], "reload": ["reload"], "no": ["error"],
 	"step_wood": ["footstep_wood"], "step_concrete": ["footstep_concrete"], "step_grass": ["footstep_grass"],
 }
 const PLAYERS := 14
@@ -50,7 +50,7 @@ static func sample(kind: String) -> AudioStream:
 		var found: Array[AudioStream] = []
 		for f in ResourceLoader.list_directory("res://assets/audio"):
 			for stem: String in SOUNDS.get(kind, []):
-				if f.begins_with(stem) and f.ends_with(".ogg"):
+				if f.begins_with(stem) and (f.ends_with(".ogg") or f.ends_with(".wav")):
 					found.append(load("res://assets/audio/" + f))
 		_files[kind] = found
 	return null if _files[kind].is_empty() else _files[kind].pick_random()
@@ -91,10 +91,23 @@ func dust(where: Vector3, size := 1.0, colour := Color("cbbda6")) -> void:
 	d.restart()
 
 
+## A shot leaving the muzzle: a short, soft flash.
+func flash(where: Vector3) -> void:
+	var o := OmniLight3D.new()
+	o.light_color = Color("ffd9a0")
+	o.light_energy = 1.6
+	o.omni_range = 5.0
+	add_child(o)
+	o.global_position = where
+	var t := o.create_tween()
+	t.tween_property(o, "light_energy", 0.0, 0.09)
+	t.tween_callback(o.queue_free)
+
+
 func money(where: Vector3, amount: float, clean: bool, chain: float) -> void:
 	var l := Label3D.new()
 	l.text = "+" + Rules.money(amount) + ("  clean break!" if clean else "")
-	l.font = load("res://addons/linuxgroove/ui/fonts/Kenney Future.ttf")
+	l.font = SiteTheme.sign_font
 	l.font_size = 40
 	l.outline_size = 10
 	l.pixel_size = 0.0022 * (1.35 if clean else 1.0 + 0.25 * (chain - 1.0))

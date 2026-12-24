@@ -27,6 +27,14 @@ const HOLLOW := {
 	"dead_tree": [[Vector3(0.45, 4.2, 0.45), Vector3(0, 2.1, 0)]],
 }
 
+## Fixed down, or part of the building: never picked up. Nor is anything longer
+## than TOO_LONG.
+const FIXED := ["room_wall", "interior_door", "toilet", "bathtub", "kitchen_cabinet", "bathroom_mirror", "dead_tree", "tree_stump",
+	"awning", "shop_window", "shop_sign", "shopfront_wall"]
+const TOO_LONG := 1.4
+## Panels that go when the building does, and not before.
+const HELD_UP := ["floor", "roof", "post", "cornice"]
+
 static var _far := {}
 
 var lot: Lot
@@ -35,10 +43,12 @@ var debris: Debris
 var is_open := false
 var falling := false
 var _far_mesh: MeshInstance3D
+var _far_out: MeshInstance3D    ## What stands outside or hangs on the front.
 var _far_body: StaticBody3D
 var _inside: Node3D
 var _panels := {}          ## Panel index: its StaticBody3D.
 var _things := {}          ## Thing index: its StaticBody3D.
+var _on := {}              ## Thing index: the index of what it stands on, or -1.
 var _hp := {}              ## "p3" or "t12": damage it can still take.
 var _garden: Garden
 
@@ -59,7 +69,10 @@ func _ready() -> void:
 	_far_body = StaticBody3D.new()
 	_far_body.collision_layer = Layers.WORLD
 	_far_body.collision_mask = 0
-	Kit.box_shape(_far_body, Vector3(8.0, 9.0, 12.0), Vector3(0, 4.5, 0))
+	_far_out = MeshInstance3D.new()
+	add_child(_far_out)
+	var plan := lot.get_plan()
+	Kit.box_shape(_far_body, Vector3(plan.half.x * 2, plan.tall, plan.half.y * 2), Vector3(0, plan.tall / 2, 0))
 	add_child(_far_body)
 	_garden = Garden.make(lot)
 	add_child(_garden)
@@ -71,6 +84,7 @@ func open() -> void:
 		return
 	is_open = true
 	_far_mesh.visible = false
+	_far_out.visible = false
 	_body_on(_far_body, false)
 	_inside = Node3D.new()
 	add_child(_inside)
@@ -79,9 +93,10 @@ func open() -> void:
 		if not lot.walls_gone.has(i):
 			_add_panel(i)
 	for i in plan.things.size():
-		if not lot.gone.has(i):
+		if not lot.gone.has(i) and not lot.out.has(i):
 			_add_thing(i)
-	_add_stairs()
+	if plan.stairs:
+		_add_stairs()
 	_add_light()
 
 
@@ -93,6 +108,7 @@ func close() -> void:
 	_inside = null
 	_panels.clear()
 	_things.clear()
+	_on.clear()
 	_hp.clear()
 	_show_far()
 
@@ -104,7 +120,7 @@ func safe_spot() -> Vector3:
 
 func contains(point: Vector3, margin := 0.0) -> bool:
 	var p := to_local(point)
-	return absf(p.x) < HousePlan.HALF_W + margin and absf(p.z) < HousePlan.HALF_D + margin and p.y < 11.0
+	return absf(p.x) < lot.get_plan().half.x + margin and absf(p.z) < lot.plan.half.y + margin and p.y < 11.0
 
 
 ## The catalogue row for something the player hit, or {}.
@@ -125,7 +141,7 @@ func name_of(body: Node) -> String:
 		var p: Dictionary = lot.plan.panels[body.get_meta("panel")]
 		if row_of(body) == GLASS:
 			return GLASS.name
-		if p.kind in ["floor", "roof"]:
+		if p.kind in HELD_UP:
 			return "Comes down with the house"
 		return "Load-bearing wall" if p.support else "Outer wall" if p.kind != "doorway" else "Door frame"
 	return row_of(body).get("name", "")
@@ -137,7 +153,7 @@ func middle_of(body: Node3D) -> Vector3:
 
 
 func can_hit(body: Node) -> bool:
-	return body.has_meta("thing") or lot.plan.panels[body.get_meta("panel")].kind not in ["floor", "roof"]
+	return body.has_meta("thing") or lot.plan.panels[body.get_meta("panel")].kind not in HELD_UP
 
 
 ## How much of it is left, 0 to 1.
@@ -177,12 +193,53 @@ func _full_hp(body: Node) -> float:
 
 
 func _break_thing(i: int, from: Vector3, shot := false) -> void:
-	var t: Dictionary = lot.plan.things[i]
-	var row := Catalog.thing(t.id)
 	var body: StaticBody3D = _things[i]
-	var x: Transform3D = body.global_transform
 	_things.erase(i)
 	body.queue_free()
+	_shatter(i, body.global_transform, from, shot)
+	_drop_all(i)
+
+
+## Breaks something of this house's that isn't in its place: thrown, or in your hands.
+func break_loose(i: int, x: Transform3D, from: Vector3) -> void:
+	Fx.at.play(Fx.sound_for(Catalog.thing(lot.plan.things[i].id).material), x.origin, -2.0)
+	_shatter(i, x, from, false)
+
+
+## Whether a thing could be picked up by somebody strong enough.
+func loose(i: int) -> bool:
+	var id: String = lot.plan.things[i].id
+	var size := _size(id)
+	return id not in FIXED and maxf(size.x, maxf(size.y, size.z)) <= TOO_LONG
+
+
+## Takes a thing out of its place, to be carried.
+func lift(i: int) -> void:
+	_things[i].queue_free()
+	_things.erase(i)
+	_hp.erase("t%d" % i)
+	lot.out[i] = true
+	_drop_all(i)
+
+
+## Puts a carried thing down. When the house is next opened it's back where it
+## started: only what's broken is remembered.
+func set_down(i: int, at: Transform3D, on := -1) -> void:
+	lot.out.erase(i)
+	if is_open and not falling:
+		_add_thing(i)
+		_things[i].global_transform = at
+		_on[i] = on
+
+
+func _drop_all(from: int) -> void:
+	for k: int in _things.keys():
+		if _things.has(k) and _on.get(k, -1) == from:
+			_drop(k)
+
+
+func _shatter(i: int, x: Transform3D, from: Vector3, shot: bool) -> void:
+	var t: Dictionary = lot.plan.things[i]
 	var mid := x * _middle(t.id)
 	if t.id == "room_wall":
 		var skin := Mats.of(_wall_colour(t.storey))
@@ -194,19 +251,17 @@ func _break_thing(i: int, from: Vector3, shot := false) -> void:
 	var r := Game.broke(lot, i, shot)
 	Fx.at.money(mid, r.paid, r.clean, r.chain)
 	Fx.at.play("money", mid, -12.0, 0.9 + 0.35 * (r.chain - 1.0))
-	for k: int in _things.keys():
-		if lot.plan.things[k].on == i:
-			_drop(k)
 
 
 ## What stood on something that broke falls to the floor, and breaks if you
 ## could have broken it.
 func _drop(i: int) -> void:
 	var body: StaticBody3D = _things[i]
-	var to := _floor_spot(i)
-	var fall: float = maxf(0.05, body.position.y - to.origin.y)
+	var to := _floor_under(body.position.y)
+	var fall: float = maxf(0.05, body.position.y - to)
+	_on[i] = -1
 	var t := body.create_tween()
-	t.tween_property(body, "position:y", to.origin.y, sqrt(2.0 * fall / 9.8)).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	t.tween_property(body, "position:y", to, sqrt(2.0 * fall / 9.8)).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	t.tween_callback(func():
 		if not _things.has(i):
 			return
@@ -215,22 +270,17 @@ func _drop(i: int) -> void:
 		if Game.progress.owned_tool_for(row) != "" and row.integrity <= 60.0 * maxf(fall, 0.4):
 			_break_thing(i, body.global_position + Vector3.UP)
 		else:
-			for k: int in _things.keys():
-				if lot.plan.things[k].on == i:
-					_drop(k))
+			_drop_all(i))
 
 
-func _floor_spot(i: int) -> Transform3D:
-	var t: Dictionary = lot.plan.things[i]
-	var x: Transform3D = t.xform
-	x.origin.y = t.storey * HousePlan.STOREY
-	return x
+func _floor_under(y: float) -> float:
+	return lot.plan.upstairs if y > lot.plan.upstairs - 0.1 else 0.0
 
 
 func _break_panel(i: int, from: Vector3) -> void:
 	var p: Dictionary = lot.plan.panels[i]
 	var body: StaticBody3D = _panels[i]
-	var mid := body.global_transform * Vector3(0, 1.5, -0.1)
+	var mid := body.global_transform * Vector3(0, p.tall / 2.0, -0.1)
 	if p.kind == "window" and not lot.glass_gone.has(i):
 		lot.glass_gone[i] = true
 		body.queue_free()
@@ -258,14 +308,16 @@ func take_out(i: int) -> void:
 
 
 func _scatter(p: Dictionary, x: Transform3D, from: Vector3, push: float, share := 1.0) -> void:
-	if p.kind == "doorway":
+	if p.kind in ["doorway", "post", "cornice"]:
 		return
+	if p.tall > 3.0 or p.kind == "door" and p.width > 2.0:
+		x = x * Transform3D(Basis.from_scale(Vector3(p.width / 2.0, p.tall / 3.0, 1)), Vector3.ZERO)
 	var pieces := "panel"
 	if p.kind == "window":
 		pieces = "panel_window_wide" if p.width > 2.0 else "panel_window"
 	elif p.kind == "door":
 		pieces = "panel_door"
-	var out := "MI_WhiteBrick" if p.model.begins_with("White") or p.model == "DoorFrame_Trim" else "MI_RedBrick_Pale" if lot.plan.family.has("pale") else "MI_RedBrick"
+	var out := "MI_WhiteBrick" if p.model.begins_with("White") or p.model in ["DoorFrame_Trim", "DoorFrame_Marble"] else "MI_RedBrick_Pale" if lot.plan.family.has("pale") else "MI_RedBrick"
 	debris.burst(Kit.pieces(pieces), x, from, push, {"OUT": Mats.of(out), "IN": Mats.of("MI_InteriorWall")}, share)
 
 
@@ -295,6 +347,8 @@ func _fall() -> void:
 		if p.support:
 			_scatter(p, _panels[i].global_transform, global_position + Vector3.UP * 2.0, 3.5, 0.45)
 			_panels[i].visible = false
+		elif p.kind == "post":
+			_panels[i].visible = false
 	for b: Node in _inside.get_children():
 		if b is CollisionObject3D:
 			_body_on(b, false)
@@ -307,7 +361,7 @@ func _fall() -> void:
 	var axis := Vector3.UP.cross(lean)
 	var t := create_tween()
 	t.set_parallel()
-	t.tween_property(_inside, "position:y", -5.4, 1.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	t.tween_property(_inside, "position:y", -2.4 - lot.plan.upstairs, 1.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	if axis.length() > 0.1:
 		var tilt := func(a: float): _inside.basis = Basis(axis.normalized(), a)
 		t.tween_method(tilt, 0.0, 0.24, 1.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
@@ -326,6 +380,7 @@ func _fall() -> void:
 		_inside = null
 		_panels.clear()
 		_things.clear()
+		_on.clear()
 		is_open = false
 		falling = false
 		lot.cleared_at = Game.progress.played
@@ -337,18 +392,28 @@ func _fall() -> void:
 
 func _show_far() -> void:
 	_far_mesh.visible = not lot.down
+	_far_out.visible = not lot.down
 	_body_on(_far_body, not lot.down)
 	_garden.refresh()
 	if lot.down:
 		return
 	var plan := lot.get_plan()
-	var key := "%s|%s" % [HousePlan.FAMILIES.find(plan.family), plan.mirror]
+	var out := []
+	for i in plan.things.size():
+		var t: Dictionary = plan.things[i]
+		if t.get("outside", false) and not lot.gone.has(i):
+			out.append([_model(t), t.xform * _model_at(t)])
+	_far_out.mesh = Kit.merged(out)
+	var key := "%s|%s|%s" % [lot.building.id, plan.family, plan.mirror]
 	var worn := not (lot.walls_gone.is_empty() and lot.glass_gone.is_empty())
 	if worn or not _far.has(key):
 		var parts := []
 		for i in plan.panels.size():
 			var p: Dictionary = plan.panels[i]
 			if lot.walls_gone.has(i) or p.kind == "doorway":
+				continue
+			if p.kind == "post":
+				parts.append([_post_mesh(p), p.xform * Transform3D(Basis.IDENTITY, Vector3(0, p.tall / 2.0, 0))])
 				continue
 			var m := Kit.open_window(p.model) if lot.glass_gone.has(i) else Kit.city(p.model)
 			parts.append([m, p.xform])
@@ -404,9 +469,11 @@ func _add_panel(i: int) -> void:
 					Kit.box_shape(b, Vector3(q[2] - q[0], q[3] - q[1], 0.2), Vector3((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, -0.1))
 		"door":
 			_pale(_show(b, Kit.city(p.model)))
+			var way := 0.58 if p.width < 3.0 else 1.0
+			var side: float = p.width / 2.0 - way
 			for s: float in [-1.0, 1.0]:
-				Kit.box_shape(b, Vector3(0.42, 3, 0.2), Vector3(s * 0.79, 1.5, -0.1))
-			Kit.box_shape(b, Vector3(1.2, 0.8, 0.2), Vector3(0, 2.6, -0.1))
+				Kit.box_shape(b, Vector3(side, p.tall, 0.2), Vector3(s * (way + side / 2.0), p.tall / 2.0, -0.1))
+			Kit.box_shape(b, Vector3(way * 2.0, p.tall - 2.2, 0.2), Vector3(0, (p.tall + 2.2) / 2.0, -0.1))
 		"doorway":
 			var ends := _ends(p.xform)
 			for s: float in [-1.0, 1.0]:
@@ -427,10 +494,19 @@ func _add_panel(i: int) -> void:
 				Kit.box_shape(b, Vector3(4, 0.1, 4), Vector3(0, -0.25, 0))
 			else:
 				Kit.box_shape(b, Vector3(2, 0.1, 3.6), Vector3(0, 1.5, -1.0), Basis(Vector3.RIGHT, -atan2(3.0, 2.0)))
+		"post":
+			_show(b, _post_mesh(p), Transform3D(Basis.IDENTITY, Vector3(0, p.tall / 2.0, 0)))
+			Kit.box_shape(b, Vector3(p.width, p.tall, p.width), Vector3(0, p.tall / 2.0, 0))
+		"cornice":
+			_show(b, Kit.city(p.model))
 		_:
 			_pale(_show(b, Kit.city(p.model)))
-			Kit.box_shape(b, Vector3(p.width, 3, 0.2), Vector3(0, 1.5, -0.1))
+			Kit.box_shape(b, Vector3(p.width, p.tall, 0.2), Vector3(0, p.tall / 2.0, -0.1))
 	_inside.add_child(b)
+
+
+static func _post_mesh(p: Dictionary) -> Mesh:
+	return Kit.box_mesh(Vector3(p.width, p.tall, p.width), "metalDark")
 
 
 func _pale(mi: MeshInstance3D) -> void:
@@ -457,7 +533,11 @@ static func _ends(x: Transform3D) -> Vector2:
 
 func _add_thing(i: int) -> void:
 	var t: Dictionary = lot.plan.things[i]
-	var x: Transform3D = _floor_spot(i) if t.on >= 0 and lot.gone.has(t.on) else t.xform
+	var x: Transform3D = t.xform
+	_on[i] = t.on
+	if t.on >= 0 and (lot.gone.has(t.on) or lot.out.has(t.on)):
+		x.origin.y = lot.plan.floor_y(t.storey)
+		_on[i] = -1
 	var b := _body(x, Layers.THINGS)
 	b.set_meta("thing", i)
 	b.set_meta("house", self)
@@ -470,37 +550,53 @@ func _add_thing(i: int) -> void:
 		_show(b, Kit.box_mesh(Vector3(wide, 0.12, 0.13), "skirting"), Transform3D(Basis.IDENTITY, Vector3(mid, 0.06, 0)))
 		Kit.box_shape(b, Vector3(2, 3, 0.1), Vector3(0, 1.5, 0))
 	else:
-		_show(b, Kit.thing(t.id))
+		_show(b, _model(t), _model_at(t))
 		if HOLLOW.has(t.id):
 			for q: Array in HOLLOW[t.id]:
 				Kit.box_shape(b, q[0], q[1])
 		else:
-			Kit.box_shape(b, _size(t.id).max(Vector3.ONE * 0.05), _middle(t.id))
+			var by: Vector3 = t.get("scale", Vector3.ONE)
+			Kit.box_shape(b, _size(t.id).max(Vector3.ONE * 0.05) * by, _middle(t.id) * by)
 	_inside.add_child(b)
+
+
+## A thing's model, and how it sits: a shop's sign is its own, in the same size.
+static func _model(t: Dictionary) -> Mesh:
+	return Kit.city(t.mesh) if t.has("mesh") else Kit.thing(t.id)
+
+
+static func _model_at(t: Dictionary) -> Transform3D:
+	return Transform3D(Basis.from_scale(t.get("scale", Vector3.ONE) * float(t.get("mesh_scale", 1.0))), Vector3.ZERO)
 
 
 ## Daylight indoors: a reflection probe keeps the sky off the walls, and soft
 ## lamps stand in for what comes through the windows.
 func _add_light() -> void:
 	var probe := ReflectionProbe.new()
-	probe.size = Vector3(8.0, 9.0, 12.0)
-	probe.position = Vector3(0, 4.45, 0)
-	probe.origin_offset = Vector3(0, -2.6, 1.0)
+	var plan := lot.plan
+	probe.size = Vector3(plan.half.x * 2, plan.tall, plan.half.y * 2)
+	probe.position = Vector3(0, plan.tall / 2 - 0.05, 0)
+	probe.origin_offset = Vector3(0, 1.85 - plan.tall / 2, 1.0)
 	probe.interior = true
 	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
 	probe.ambient_color = Color("d8c8ae")
 	probe.ambient_color_energy = 0.5
 	probe.intensity = 0.6
 	_inside.add_child(probe)
-	for storey in 2:
-		for z: float in [-4.0, 0.0, 4.0]:
-			var o := OmniLight3D.new()
-			o.position = Vector3(0, storey * HousePlan.STOREY + 2.3, z)
-			o.omni_range = 5.5
-			o.light_energy = 0.55
-			o.light_color = Color("ffe9c8")
-			o.light_specular = 0.0
-			_inside.add_child(o)
+	var lamps: Array[Vector3] = []
+	for x: float in ([0.0] if plan.stairs else [-4.6, 0.8, 5.4]):
+		for z: float in ([-4.0, 0.0, 4.0] if plan.stairs else [-3.9, 2.4]):
+			lamps.append(Vector3(x * plan.mirror, 2.3 if plan.stairs else 3.0, z))
+			if plan.stairs:
+				lamps.append(Vector3(x, plan.upstairs + 2.3, z))
+	for at: Vector3 in lamps:
+		var o := OmniLight3D.new()
+		o.position = at
+		o.omni_range = 5.5 if plan.stairs else 6.5
+		o.light_energy = 0.55
+		o.light_color = Color("ffe9c8")
+		o.light_specular = 0.0
+		_inside.add_child(o)
 
 
 ## A flight along the middle room, up to the landing.

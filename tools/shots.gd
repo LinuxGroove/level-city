@@ -170,7 +170,7 @@ func shot_greened() -> void:
 	for i in 6:
 		var lot := site.houses[i * 2].lot
 		lot.cleared_at = 5000.0 - [2000.0, 100.0, 700.0][i % 3]
-		var h := House.make(lot, Street.lot_xform(lot.number), site.debris)
+		var h := House.make(lot, Street.lot_xform(0, lot.number), site.debris)
 		site.houses[i * 2] = h
 		site.add_child(h)
 	site.player.global_position = Vector3(-58, 0.1, 3)
@@ -222,6 +222,7 @@ func shot_title() -> void:
 	add_child(title)
 	await _frames(3)
 	site = title.get_child(0)
+	site.tree_exited.connect(title.queue_free)
 
 
 func shot_opening() -> void:
@@ -229,3 +230,130 @@ func shot_opening() -> void:
 	site.hud.visible = false
 	site.add_child(o)
 	await _frames(20)
+
+
+# --- Heavy swings, throwing, guns, and Market Row -------------------------------
+
+func _row(at: Vector3, look: Vector3, n := 0) -> void:
+	site.queue_free()
+	await get_tree().process_frame
+	Game.new_game()
+	Game.progress.notes = {"opening": true, "dot_start": true, "dot_market": true}
+	Game.progress.district = 1
+	Game.progress.place = 1
+	Game.progress.money = 61250.0
+	Game.progress.levels = {"strength": 16}
+	for t: String in ["work_gloves", "axe", "pickaxe", "sledgehammer"]:
+		Game.progress.tools[t] = 1
+	Game.progress.hold("sledgehammer")
+	site = Site.new()
+	add_child(site)
+	await _frames(3)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var h := site.houses[n]
+	var m := h.lot.plan.mirror
+	site.player.global_position = h.global_transform * (at * Vector3(m, 1, 1))
+	site.player.face(h.global_transform * (look * Vector3(m, 1, 1)))
+	await _frames(20)
+
+
+func shot_wound() -> void:
+	await shot_kitchen()
+	_kit(["work_gloves", "axe", "pickaxe", "sledgehammer"], "sledgehammer", 9, 900)
+	await _frames(3)
+	site.player.set_physics_process(false)
+	site.player.wind(0.8)
+	await _frames(2)
+
+
+func shot_fist() -> void:
+	await shot_kitchen()
+	site.player.set_physics_process(false)
+	site.player.wind(0.8)
+	await _frames(2)
+
+
+func shot_carry() -> void:
+	await shot_dining()
+	_kit(["work_gloves"], "work_gloves", 16, 900)
+	var h := site.houses[0]
+	var i := h.lot.plan.things.find_custom(func(t): return t.id == "dining_chair")
+	site.player.carry.take(h._things[i])
+	site.player.hands.carry(true)
+	Input.action_press("heavy")
+	await _frames(4)
+	Input.action_release("heavy")
+	site.player.set_physics_process(false)
+
+
+func shot_market() -> void:
+	await _row(Vector3(16, 0.1, 13.5), Vector3(-2, 2.6, 2))
+
+
+func shot_shopfront() -> void:
+	await _row(Vector3(-1.0, 0.1, 13.5), Vector3(0.5, 2.6, 0), 2)
+
+
+func shot_shopside() -> void:
+	await _row(Vector3(14, 0.1, 9), Vector3(6, 2.2, 0), 4)
+
+
+func shot_shopfloor() -> void:
+	await _row(Vector3(1.8, 0.05, 5.0), Vector3(-4, 1.0, 0))
+
+
+func shot_shopfloor2() -> void:
+	await _row(Vector3(-6.9, 0.05, 5.0), Vector3(2, 1.0, 0), 1)
+
+
+func shot_arcade() -> void:
+	await _row(Vector3(4.2, 0.05, 5.0), Vector3(5.6, 1.0, 0), 1)
+
+
+func shot_stockroom() -> void:
+	await _row(Vector3(0.2, 0.05, -2.6), Vector3(-4, 0.9, -4.6))
+
+
+func _gun(id: String, aim: bool) -> void:
+	await _row(Vector3(3.5, 0.05, 11), Vector3(2, 1.5, 6), 2)
+	Game.progress.tools[id] = 0
+	Game.progress.hold(id)
+	await _frames(3)
+	if aim:
+		Input.action_press("heavy")
+	await _frames(20)
+	Input.action_release("heavy")
+	site.player.set_physics_process(false)
+	site.player.hands.aiming = aim
+
+
+func shot_pistol() -> void:
+	await _gun("pistol", false)
+
+
+func shot_pistol_aimed() -> void:
+	await _gun("pistol", true)
+
+
+func shot_shotgun() -> void:
+	await _gun("shotgun", false)
+
+
+func shot_shotgun_aimed() -> void:
+	await _gun("shotgun", true)
+
+
+func shot_rowmap() -> void:
+	await _row(Vector3(0, 0.1, 13), Vector3(0, 2, 0))
+	Game.progress.levels["crew"] = 1
+	for i: int in [0, 1, 5]:
+		Game.city.in_district(1)[i].down = true
+	site.open_clipboard("map")
+	await _frames(5)
+
+
+func shot_rowtools() -> void:
+	await shot_rowmap()
+	site.player.global_position = site.van.global_position + Vector3(0, 0.3, 3)
+	site.clipboard.open("tools")
+	await _frames(5)

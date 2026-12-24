@@ -35,6 +35,7 @@ const SETTING_DEFAULTS := {
 		"shake": 0.0,
 		"fov": 80.0,
 		"rumble": true,
+		"guns": true,
 	},
 }
 
@@ -50,11 +51,14 @@ const ACTIONS := {
 	"look_down": ["axis:ry+"],
 	"jump": ["key:Space", "joy:a"],
 	"swing": ["mouse:left", "axis:rt+"],
+	"heavy": ["mouse:right", "axis:lt+"],
 	"use": ["key:E", "joy:x"],
+	"reload": ["key:R"],
 	"survey": ["key:Q", "joy:y"],
 	"tool_next": ["mouse:wheel_down", "joy:rb"],
 	"tool_back": ["mouse:wheel_up", "joy:lb"],
 	"tool_1": ["key:1"], "tool_2": ["key:2"], "tool_3": ["key:3"], "tool_4": ["key:4"], "tool_5": ["key:5"],
+	"tool_6": ["key:6"], "tool_7": ["key:7"],
 	"clipboard": ["key:Tab", "joy:back"],
 	"pause": ["key:Escape", "joy:start"],
 }

@@ -5,9 +5,9 @@ A first person incremental game in Godot 4.7.2 (GDScript, Forward+, Jolt). It fo
 ## Layout
 
 - `data/`: written by `tools/export_data.py` from `tools/balance.py`. Never edit the JSON by hand. Change the numbers in `balance.py`, run it (its bot has to finish the city), then export.
-- `game/sim/`: the whole game as plain objects with no nodes: `Catalog`, `Rules` (the one damage and payout formula), `Progress` (you), `City`, `Lot`, `HousePlan` (where everything in a house goes) and `Structure` (what holds it up). Anything that decides something belongs here.
+- `game/sim/`: the whole game as plain objects with no nodes: `Catalog`, `Rules` (the one damage and payout formula), `Progress` (you), `City`, `Lot`, `HousePlan` and `ShopPlan` (where everything in a building goes) and `Structure` (what holds it up). Anything that decides something belongs here.
 - `game/game.gd`: the autoload `Game`: the city and progress being played, the chain, and saves.
-- `game/world/`: shows the sim. `Site` runs Maple Court, `Street` builds the place, `House` turns a `Lot` into nodes while you're near and one merged mesh when you're not, `Debris` is a fixed pool of bodies, `Mats` holds every material by the name the models use.
+- `game/world/`: shows the sim. `Site` runs a district (`Progress.place`), `Street` builds the place, `House` turns a `Lot` into nodes while you're near and one merged mesh when you're not, `Debris` is a fixed pool of bodies, `Thrown` is a thing in the air, `Mats` holds every material by the name the models use.
 - `game/player/`, `game/ui/`: you, and the screens.
 - `addons/linuxgroove/`: the shared add-on. Don't change it here alone: a fix goes to the other games too.
 
@@ -30,7 +30,7 @@ python3 tools/balance.py                                                  # paci
 godot --path . --fixed-fps 60 tools/shots.tscn -- --out=/some/folder      # pictures of set moments
 ```
 
-Set `DO_NOT_TRACK=1` while developing. `-- --play --money=5000` starts straight in Maple Court without saving.
+Set `DO_NOT_TRACK=1` while developing. `-- --play --money=5000` starts straight in Maple Court without saving; add `--place=1` for Market Row.
 
 ## Assets
 
@@ -42,7 +42,11 @@ python tools/vendor_assets.py --quaternius ../quaternius-assets --kenney ../kenn
 python tools/blender/things.py --quaternius ../quaternius-assets --kenney ../kenney-assets [names]
 python tools/blender/tools.py --quaternius ../quaternius-assets --kenney ../kenney-assets
 python tools/people.py ../quaternius-assets
+python tools/gunshots.py                       # the gun sounds
+python tools/font/make_font.py                 # the typefaces: pip install fonttools shapely
 godot --headless --path . --script res://tools/make_anims.gd -- <full path to quaternius-assets>
 ```
+
+The typefaces hold only the letters, digits and marks the game uses; anything else falls back to Godot's own. Add a mark to `MARKS` in `make_font.py`.
 
 A model's materials are picked by name in `Mats`, so a new model needs its material names there.

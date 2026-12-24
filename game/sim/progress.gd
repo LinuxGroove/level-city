@@ -12,7 +12,8 @@ var played := 0.0          ## Seconds of play.
 var levels := {}           ## Upgrade id: level.
 var tools := {"bare_hands": 0}   ## Tool id: tune-ups fitted.
 var held := "bare_hands"
-var district := 0
+var district := 0          ## The furthest one you have the permit for.
+var place := 0             ## The one you're working in.
 var broken := {}           ## Thing id: how many you've broken by hand.
 var best_chain := 1.0
 var notes := {}            ## Hints and lines already shown.
@@ -30,19 +31,28 @@ func strength() -> int:
 	return Rules.strength(level("strength"), tool())
 
 
-func damage_to(thing: Dictionary, with := "") -> float:
+func damage_to(thing: Dictionary, with := "", wind := 0.0) -> float:
 	var id := with if with != "" else held
-	return Rules.damage(Catalog.tool(id), thing, level("strength"), int(tools.get(id, 0)))
+	return Rules.damage(Catalog.tool(id), thing, level("strength"), int(tools.get(id, 0)), wind)
 
 
-func blocked_by(thing: Dictionary) -> String:
-	return Rules.blocked_by(tool(), thing, level("strength"))
+func blocked_by(thing: Dictionary, wind := 0.0) -> String:
+	return Rules.blocked_by(tool(), thing, level("strength"), wind)
+
+
+func can_lift(thing: Dictionary) -> bool:
+	return Rules.can_lift(tool(), thing, level("strength"))
+
+
+func throw_damage(thrown: Dictionary, thing: Dictionary, with := "") -> float:
+	var id := with if with != "" else held
+	return Rules.throw_damage(Catalog.tool(id), thrown, thing, level("strength"), int(tools.get(id, 0)))
 
 
 ## The first tool you own that could break it now, or "".
 func owned_tool_for(thing: Dictionary) -> String:
 	for t: Dictionary in Catalog.tools():
-		if tools.has(t.id) and Rules.blocked_by(t, thing, level("strength")) == "":
+		if tools.has(t.id) and usable(t) and Rules.blocked_by(t, thing, level("strength")) == "":
 			return t.id
 	return ""
 
@@ -72,7 +82,20 @@ func buy_upgrade(id: String) -> bool:
 
 
 func on_sale(id: String) -> bool:
-	return not tools.has(id) and int(Catalog.tool(id).district) <= district
+	return not tools.has(id) and id not in Catalog.NOT_YET and usable(Catalog.tool(id)) and int(Catalog.tool(id).district) <= district
+
+
+## Guns can be turned off in the settings, and then they're not in the game.
+static func usable(t: Dictionary) -> bool:
+	return not t.gun or LGSettings.get_value("play", "guns", true)
+
+
+func buy_permit(d: int) -> bool:
+	if d != district + 1 or not _spend(float(Catalog.district(d).permit)):
+		return false
+	district = d
+	changed.emit()
+	return true
 
 
 func buy_tool(id: String) -> bool:
@@ -106,7 +129,7 @@ func hold(id: String) -> void:
 func rack() -> Array[String]:
 	var out: Array[String] = []
 	for t: Dictionary in Catalog.tools():
-		if tools.has(t.id):
+		if tools.has(t.id) and usable(t):
 			out.append(t.id)
 	return out
 
@@ -125,17 +148,18 @@ func first_time(id: String) -> bool:
 
 func to_dict() -> Dictionary:
 	return {"money": money, "earned": earned, "played": played, "levels": levels, "tools": tools, "held": held,
-		"district": district, "broken": broken, "best_chain": best_chain, "notes": notes}
+		"district": district, "place": place, "broken": broken, "best_chain": best_chain, "notes": notes}
 
 
 func from_dict(d: Dictionary) -> void:
 	for k: String in to_dict():
 		if d.has(k):
 			set(k, d[k])
-	district = int(district)
+	district = clampi(int(district), 0, Catalog.BUILT - 1)
+	place = clampi(int(place), 0, district)
 	if not tools.has("bare_hands"):
 		tools["bare_hands"] = 0
-	if not tools.has(held):
+	if not tools.has(held) or not usable(Catalog.tool(held)):
 		held = "bare_hands"
 	changed.emit()
 

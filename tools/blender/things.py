@@ -18,6 +18,8 @@ import common as c
 PROPS = "Q/Fantasy Props MegaKit[Standard]/Exports/glTF/%s.gltf"
 NATURE = "Q/Stylized Nature MegaKit[Standard]/glTF/%s.gltf"
 CITY = "Q/Downtown City MegaKit[Source]/Exports/glTF (Godot)/%s.gltf"
+MARKET = "K/3D assets/Mini Market/Models/GLB format/%s.glb"
+ARCADE = "K/3D assets/Mini Arcade/Models/GLB format/%s.glb"
 FURNITURE = "K/3D assets/Furniture Kit/Models/GLTF format/%s.glb"
 
 # id, model, scale, pieces, what it's made of inside, how pieces stretch (x, y, up)
@@ -45,7 +47,27 @@ THINGS = [
     ("fridge", FURNITURE % "kitchenFridge", 1.9, 12, "metal", (1, 1, 1)),
     ("tree_stump", "Q/Ultimate Nature Pack by Quaternius/OBJ/TreeStump.obj", 0.85, 9, "wood", (0.7, 0.7, 2.5)),
     ("dead_tree", NATURE % "DeadTree_1", 0.5, 14, "wood", (0.6, 0.6, 2.5)),
+    # Market Row
+    ("shopping_basket", MARKET % "shopping-basket", 1.4, 7, "metal", (1, 1, 1)),
+    ("bread_display", MARKET % "display-bread", 2.2, 12, "wood", (1, 1, 1)),
+    ("awning", CITY % "Prop_Awning_Bakery", 1.0, 10, "paper", (1, 1, 1)),
+    ("shop_window", CITY % "Marble_ShopWindow", 1.0, 22, "glass", (1, 9, 1)),
+    ("stocked_shelf", MARKET % "shelf-boxes", 2.2, 14, "metal", (1, 1, 1)),
+    ("cash_register", MARKET % "cash-register", 2.0, 12, "circuit", (1, 1, 1)),
+    ("shop_sign", CITY % "Prop_Sign_Bakery", 0.48, 9, "metal", (1, 5, 1)),
+    ("chest_freezer", MARKET % "freezer", 2.4, 12, "metal", (1, 1, 1)),
+    ("arcade_machine", ARCADE % "arcade-machine", 2.4, 13, "circuit", (1, 1, 1)),
+    ("pinball_table", ARCADE % "pinball", 2.2, 13, "circuit", (1, 1, 1)),
+    ("vending_machine", ARCADE % "vending-machine", 2.5, 13, "metal", (1, 1, 1)),
+    ("claw_machine", ARCADE % "claw-machine", 2.3, 15, "glass", (1, 1, 1)),
+    ("garden_boulder", NATURE % "Rock_Medium_1", 0.5, 11, "rock", (1, 1, 1)),
+    ("shopfront_wall", CITY % "Trim_FirstFloor_Wall", 1.0, 16, "brick", (1, 9, 1)),
 ]
+# Kept where the kit has them, rather than stood on the floor: they hang on, or
+# are, the wall.
+HUNG = ("awning", "shop_sign", "shop_window", "shopfront_wall", "dead_tree", "tree_stump")
+# The mini kits' shared picture of colours, by the name Mats has for it.
+PALETTES = {MARKET: "market", ARCADE: "arcade"}
 
 # Panels: the standing one is the kit's own model; these are its pieces, cut
 # from its collision shape. A window's are cut from the frame round the glass
@@ -69,7 +91,16 @@ def thing(row, args):
     path = path.replace("Q/", args.quaternius + "/", 1) if path[0] == "Q" else path.replace("K/", args.kenney + "/", 1)
     c.empty()
     bm, mats = c.load(path, scale)
-    grounded(bm, name in ("dead_tree", "tree_stump"))
+    for kit, palette in PALETTES.items():
+        if row[1].startswith(kit.split("%")[0]):
+            mats = [palette if m == "colormap" else m for m in mats]
+    if name == "shop_window":
+        # You can see into the real shop, so not the painted one.
+        fake = mats.index("MI_FakeInterior")
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index == fake], context="FACES")
+    if name == "shopfront_wall":
+        bm.transform(Matrix.Diagonal((1, 1, 4 / 3, 1)))    # Street level is 4 m here.
+    grounded(bm, name in HUNG)
     o = c.add(bm, name, mats, centre=False)
     c.save("assets/things/%s.glb" % name)
     bpy.data.objects.remove(o)
@@ -125,6 +156,10 @@ def main():
     for row in THINGS:
         if not args.only or row[0] in args.only:
             thing(row, args)
+    for kit, palette in PALETTES.items():
+        from PIL import Image
+        src = os.path.join(os.path.dirname(kit % "x").replace("K/", args.kenney + "/", 1), "Textures", "colormap.png")
+        Image.open(src).convert("RGB").save(os.path.join(c.ROOT, "assets/things", palette + ".webp"), lossless=True)
     for row in PANELS:
         if not args.only or row[0] in args.only:
             panel(row, args)

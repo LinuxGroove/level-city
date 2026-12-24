@@ -9,6 +9,7 @@ const SAPLINGS := 600.0
 const TREES := 1800.0
 
 var lot: Lot
+var half := Vector2(4, 6)
 var _age := -2.0
 var _grown: Node3D
 var _since := 0.0
@@ -17,6 +18,7 @@ var _since := 0.0
 static func make(p_lot: Lot) -> Garden:
 	var g := Garden.new()
 	g.lot = p_lot
+	g.half = p_lot.get_plan().half
 	return g
 
 
@@ -54,7 +56,7 @@ func refresh() -> void:
 		var big := age >= 3.0
 		for i in 4:
 			var m := _show(Kit.nature(["CommonTree_1", "CommonTree_3", "CommonTree_5", "Pine_2"][r.randi() % 4]))
-			m.position = Vector3(r.randf_range(-3, 3), 0, -4.5 + 3.0 * i + r.randf_range(-0.8, 0.8))
+			m.position = Vector3(r.randf_range(-1, 1) * (half.x - 1.0), 0, -4.5 + 3.0 * i + r.randf_range(-0.8, 0.8))
 			m.rotation.y = r.randf() * TAU
 			m.scale = Vector3.ONE * r.randf_range(0.8, 1.0) * (0.95 if big else 0.28)
 	if age >= 2.0:
@@ -88,17 +90,19 @@ func _scatter(model: String, n: int, small: float, large: float, r: RandomNumber
 	var at: Array[Transform3D] = []
 	for i in n:
 		var s := r.randf_range(small, large)
-		at.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * s), Vector3(r.randf_range(-3.8, 3.8), 0, r.randf_range(-5.8, 5.8))))
+		at.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * s), Vector3(r.randf_range(-1, 1) * (half.x - 0.2), 0, r.randf_range(-1, 1) * (half.y - 0.2))))
 	_many(Kit.nature(model), at)
 
 
 ## Broken masonry, heaped towards the middle.
 func _strew(mat: String, n: int, r: RandomNumberGenerator) -> void:
 	var at: Array[Transform3D] = []
+	var heavy := n >= 200
+	n = roundi(n * half.x / 4.0)    # As thick on a wider lot.
 	for i in n:
-		var p := Vector3(r.randfn(0, 2.0), 0, r.randfn(0, 2.9)).clamp(Vector3(-5, 0, -7), Vector3(5, 0, 7))
-		var heap := maxf(0.0, 1.0 - Vector2(p.x / 4.5, p.z / 6.5).length())
-		p.y = r.randf() * heap * 1.1 * minf(1.0, n / 200.0)
+		var p := Vector3(r.randfn(0, half.x / 2.0), 0, r.randfn(0, 2.9)).clamp(Vector3(-half.x - 1, 0, -7), Vector3(half.x + 1, 0, 7))
+		var heap := maxf(0.0, 1.0 - Vector2(p.x / (half.x + 0.5), p.z / 6.5).length())
+		p.y = r.randf() * heap * 1.1 * (1.0 if heavy else 0.12)
 		var size := Vector3(r.randf_range(0.15, 0.7), r.randf_range(0.1, 0.24), r.randf_range(0.15, 0.5))
 		at.append(Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.6, 0.6), r.randf() * TAU, r.randf_range(-0.6, 0.6))).scaled_local(size), p))
 	_many(Kit.box_mesh(Vector3.ONE, mat), at)

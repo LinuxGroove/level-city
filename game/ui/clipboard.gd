@@ -127,7 +127,7 @@ func _row(id: String, title: String, text: String, button: String, able: bool, a
 func _me() -> void:
 	var p := Game.progress
 	for u: Dictionary in Catalog.upgrades():
-		if u.id == "crew":
+		if u.id == "crew" and p.district < 1:
 			continue    # The crew turn up with Market Row.
 		var text: String = str(u.text).left(1).to_upper() + str(u.text).substr(1)
 		if p.maxed(u.id):
@@ -143,7 +143,7 @@ func _tools() -> void:
 	if not here:
 		_list.add_child(SiteTheme.label("Tools are sold at the van. It parks near where you're working.", 17, SiteTheme.YELLOW, false))
 	for t: Dictionary in Catalog.tools():
-		if int(t.district) > p.district:
+		if int(t.district) > p.district or t.id in Catalog.NOT_YET or not Progress.usable(t):
 			continue
 		var kinds: Array = t.classes.filter(func(c): return c != "any")
 		var text := "Force %d,  damage %s,  %s swings a second%s" % [int(t.force), str(t.damage), str(t.speed), "" if kinds.is_empty() else ",  " + " and ".join(kinds)]
@@ -169,5 +169,15 @@ func _buy(id: String, how: Callable) -> void:
 func _map() -> void:
 	var m := LotMap.new()
 	m.site = site
-	m.custom_minimum_size = Vector2(WIDTH - 10, 470)
+	m.custom_minimum_size = Vector2(WIDTH - 10, 330)
 	_list.add_child(m)
+	var p := Game.progress
+	for d in Catalog.BUILT:
+		var place := Catalog.district(d)
+		var done := "%.0f%% down" % (Game.city.district_done(d) * 100.0)
+		if d <= p.district:
+			_row(place.id, place.name, done, "You're here" if d == p.place else "Drive there", d != p.place, func(): site.travel(d))
+		elif d == p.district + 1:
+			var open := Game.permit_open()
+			_row(place.id, place.name, "The next district" if open else "Bring half of %s down first" % Catalog.district(p.district).name,
+				Rules.money(place.permit), open and p.money >= float(place.permit), _buy.bind(place.id, Game.buy_permit))

@@ -25,6 +25,9 @@ const FLAT := {
 	"plaster_rose": ["c9a597", 0.92, 0.0], "skirting": ["ece6d8", 0.6, 0.0],
 	"inside_wood": ["c49a68", 0.9, 0.0], "inside_ceramic": ["e3ded2", 0.8, 0.0], "inside_glass": ["bcd3d6", 0.15, 0.0],
 	"inside_paper": ["e8dfc8", 0.95, 0.0], "inside_circuit": ["3c5c46", 0.7, 0.1], "inside_metal": ["7b8085", 0.5, 0.6],
+	"inside_rock": ["8f8b84", 0.95, 0.0], "paving": ["a39d92", 0.95, 0.0], "yard": ["66686b", 0.95, 0.0],
+	"gun_DarkWood": ["4a3222", 0.6, 0.0], "gun_DarkMetal": ["33363b", 0.4, 0.7], "gun_Metal": ["6d7278", 0.35, 0.8],
+	"gun_LightMetal": ["9aa0a6", 0.3, 0.85], "gun_Black": ["17181b", 0.55, 0.3], "gun_Black2": ["24262a", 0.6, 0.2],
 	"inside_brick": ["9a5b45", 0.95, 0.0], "rubble": ["a08a78", 0.95, 0.0], "earth": ["6d5a42", 1.0, 0.0],
 	"hivis": ["ffc42e", 0.7, 0.0],
 }
@@ -67,13 +70,24 @@ static func _make(name: String) -> Material:
 			var m := _flat("carpetWhite")
 			m.albedo_color = Color("fff3d0")
 			return m
+		"market", "arcade":
+			var m := StandardMaterial3D.new()
+			m.albedo_texture = load("res://assets/things/%s.webp" % name)
+			m.roughness = 0.6
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			return m
+		"Rocks":
+			var m := StandardMaterial3D.new()
+			m.albedo_texture = load(NATURE % "Rocks")
+			m.roughness = 0.95
+			return m
 		"van":
 			var m := StandardMaterial3D.new()
 			m.albedo_texture = load("res://assets/street/cars.webp")
 			m.roughness = 0.45
 			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 			return m
-	if name.begins_with("plaster") or name in ["wood", "woodDark", "carpetWhite", "Grey", "Black", "White", "rubble", "earth", "inside_brick", "Wood"]:
+	if name.begins_with("plaster") or name in ["wood", "woodDark", "carpetWhite", "Grey", "Black", "White", "rubble", "earth", "inside_brick", "Wood", "paving", "yard"]:
 		return _mottled(name)
 	if not FLAT.has(name):
 		push_warning("No material called " + name)
@@ -94,8 +108,8 @@ static func _flat(name: String) -> StandardMaterial3D:
 static func _mottled(name: String) -> StandardMaterial3D:
 	var m := _flat(name)
 	m.uv1_triplanar = true
-	m.uv1_world_triplanar = name in ["Grey", "Black", "White", "earth"]
-	m.uv1_scale = Vector3.ONE * (0.35 if name in ["Grey", "Black", "White", "earth"] or name.begins_with("plaster") else 1.4)
+	m.uv1_world_triplanar = name in ["Grey", "Black", "White", "earth", "paving", "yard"]
+	m.uv1_scale = Vector3.ONE * (0.35 if name in ["Grey", "Black", "White", "earth", "paving", "yard"] or name.begins_with("plaster") else 1.4)
 	m.albedo_texture = _noise_texture()
 	return m
 

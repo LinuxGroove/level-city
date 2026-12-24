@@ -163,6 +163,13 @@ UPGRADES = [
     ("Crew", 6_000, 6.60, 8, "one more worker, each adding 7% of your own rate"),
 ]
 UP = {u[0]: i for i, u in enumerate(UPGRADES)}
+# What you can do besides swing; the bot does neither. A heavy swing takes `wind`
+# times a normal one to draw back, for `damage` times the damage, and drawn all
+# the way counts as `strength` more Strength and `hits` more things hit. You can
+# pick up what needs `lift` less Strength than your hands have; thrown, it does
+# `damage` times what your fist would, plus its own integrity.
+HEAVY = {"wind": 1.5, "damage": 2.5, "strength": 2, "hits": 1}
+THROW = {"lift": 8, "damage": 4}
 CHAIN = 1.25          # the bot's average chain bonus (the cap is 2.0)
 WALK = 1.8            # seconds between targets with no Footwork
 TRAVEL = 20           # seconds between buildings with no Footwork

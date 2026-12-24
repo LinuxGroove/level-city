@@ -24,10 +24,12 @@ func _ready() -> void:
 
 
 ## A Site with nobody's save behind it, and the house next to the player.
-func _site() -> Site:
+func _site(place := 0) -> Site:
+	Game.progress.district = maxi(place, Game.progress.district)
+	Game.progress.place = place
 	LGSettings.register_defaults(GameConfig.SETTING_DEFAULTS)
 	LGInput.register_actions(GameConfig.ACTIONS, 0.2)
-	Game.progress.notes = {"opening": true}
+	Game.progress.notes = {"opening": true, "dot_start": true, "dot_market": true}
 	var site := Site.new()
 	add_child(site)
 	await _frames(2)
@@ -68,8 +70,8 @@ func _test_rules() -> void:
 	for c: Dictionary in cases:
 		var tool := Catalog.tool(c.tool)
 		var thing := Catalog.thing(c.thing)
-		var dmg := Rules.damage(tool, thing, int(c.strength_level), int(c.tune))
-		var ok: bool = near(dmg, c.damage) and (Rules.blocked_by(tool, thing, int(c.strength_level)) == "") == c.breaks
+		var dmg := Rules.damage(tool, thing, int(c.strength_level), int(c.tune), float(c.wind))
+		var ok: bool = near(dmg, c.damage) and (Rules.blocked_by(tool, thing, int(c.strength_level), float(c.wind)) == "") == c.breaks
 		if not ok or not near(Rules.payout(thing.value, c.chain, int(c.salvage), c.clean, tool.gun), c.payout):
 			wrong += 1
 	check(cases.size() >= 300 and wrong == 0, "%d of %d worked answers differ from the balance script" % [wrong, cases.size()])
@@ -127,6 +129,67 @@ func _test_house_plans() -> void:
 	check(a > 0, "supports counted")
 	var again := HousePlan.new(Game.city.lots[7])
 	check(again.things == Game.city.lots[7].get_plan().things, "a house is the same every time")
+
+
+func _test_shop_plans() -> void:
+	for l in Game.city.in_district(1):
+		var plan := l.get_plan()
+		var n := {}
+		for t in plan.things:
+			n[t.id] = n.get(t.id, 0) + 1
+			var p: Vector3 = t.xform.origin
+			check(t.get("outside", false) or absf(p.x) < plan.half.x and absf(p.z) < plan.half.y, "shop %d: %s is indoors" % [l.number, t.id])
+		check(n == l.counts, "shop %d holds what it should" % l.number)
+		var s := Structure.new(l)
+		check(s.needed() >= 8 and s.needed() < s.supports.size(), "shop %d stands on enough walls" % l.number)
+
+
+## No two lots of a district overlap, or reach the hoarding.
+func _test_lots_fit() -> void:
+	for d in Catalog.BUILT:
+		var seen: Array[Rect2] = []
+		for l in Game.city.in_district(d):
+			var at := Street.lot_xform(d, l.number).origin
+			var half := l.get_plan().half
+			var r := Rect2(Vector2(at.x, at.z) - half, half * 2)
+			check(seen.all(func(o: Rect2): return not o.intersects(r)), "district %d: lot %d has its own ground" % [d, l.number])
+			check(Street.bounds(d).grow(-3).encloses(r), "district %d: lot %d is on the site" % [d, l.number])
+			seen.append(r)
+
+
+func _test_heavy_and_throw_rules() -> void:
+	var p := Game.progress
+	var mug := Catalog.thing("mug")
+	check(p.damage_to(mug, "", 1.0) > p.damage_to(mug) * 2.4, "a heavy swing hits harder")
+	var plate := Catalog.thing("dinner_plate")
+	var tough: Dictionary = Catalog.things_in(0).filter(func(t): return t["class"] == "any" and int(t.strength) == 3 or t["class"] == "any" and int(t.strength) == 2)[0]
+	check(p.blocked_by(tough) == "strength" and p.blocked_by(tough, 1.0) == "" and p.blocked_by(tough, 0.9) == "strength", "and breaks what's a little too tough, all the way back")
+	check(Rules.hits(p.tool(), 0, 1.0) == Rules.hits(p.tool(), 0) + 1, "and one more thing")
+	check(not p.can_lift(plate), "you can't lift much to start with")
+	p.levels["strength"] = 8 + int(plate.strength)
+	check(p.can_lift(plate), "until you're stronger")
+	check(p.throw_damage(plate, mug) > p.damage_to(mug), "a thrown thing does more than a fist")
+	p.tools["axe"] = 0
+	p.hold("axe")
+	check(not p.can_lift(plate), "and not with an axe in your hand")
+
+
+func _test_permit() -> void:
+	var p := Game.progress
+	p.money = 1e6
+	check(not Game.permit_open() and not Game.buy_permit() and not p.on_sale("pistol"), "Market Row is shut to begin with")
+	for l in Game.city.in_district(0).slice(0, 32):
+		l.down = true
+	check(Game.permit_open() and Game.buy_permit(), "half of Maple Court opens it")
+	check(is_equal_approx(p.money, 1e6 - 40000.0) and p.district == 1 and p.place == 0, "for $40,000")
+	check(p.on_sale("pistol") and not p.on_sale("angle_grinder"), "and the van gets the guns in")
+	check(not Game.buy_permit(), "there's nothing past it yet")
+	LGSettings.set_value("play", "guns", false)
+	check(not p.on_sale("pistol") and not p.on_sale("shotgun"), "guns off takes them out of the shop")
+	p.tools["pistol"] = 0
+	check("pistol" not in p.rack() and p.owned_tool_for(Catalog.thing("shop_window")) == "", "and off the rack")
+	LGSettings.set_value("play", "guns", true)
+	check("pistol" in p.rack(), "and on puts them back")
 
 
 func _test_structure() -> void:
@@ -221,7 +284,7 @@ func _spend_freely(p: Progress) -> void:
 # --- In the world ---------------------------------------------------------------
 
 func _test_everything_has_a_model() -> void:
-	for t: Dictionary in Catalog.things_in(0):
+	for t: Dictionary in Catalog.things_in(0) + Catalog.things_in(1):
 		if t.id == "room_wall":
 			continue
 		check(Kit.thing(t.id).get_surface_count() > 0, "%s has a model" % t.name)
@@ -280,7 +343,15 @@ func _test_things_fall_when_their_table_goes() -> void:
 
 ## Everything in the first houses can be stood next to and hit.
 func _test_things_can_be_reached() -> void:
-	var site := await _site()
+	await _reach(0)
+
+
+func _test_shop_things_can_be_reached() -> void:
+	await _reach(1)
+
+
+func _reach(place: int) -> void:
+	var site := await _site(place)
 	site.set_process(false)
 	for n in 4:
 		var h := site.houses[n]
@@ -336,6 +407,41 @@ func _test_ways_through() -> void:
 	await _frames(2)
 
 
+## In at a shop's door, through a broken window, and to every room, on foot.
+func _test_ways_through_a_shop() -> void:
+	var site := await _site(1)
+	site.set_process(false)
+	for n in 6:
+		var h := site.houses[n]
+		h.open()
+		await _frames(2)
+		var m := h.lot.plan.mirror
+		var at := func(x: float, z: float) -> Vector3: return h.global_transform * Vector3(x * m, 0.02, z)
+		check(_clear(site, at.call(-2.0, 6.6), at.call(-2.0, 5.2)), "shop %d: in at the door" % n)
+		var w := _index_of(h, "shop_window")
+		var x: Transform3D = h._things[w].global_transform
+		h._break_thing(w, h.global_position)
+		await _frames(2)
+		check(_clear(site, x * Vector3(0, 0.05, 0.6), x * Vector3(0, 0.05, -0.7)), "shop %d: in at the window" % n)
+		check(_clear(site, at.call(-0.98, -1.2), at.call(-0.98, -2.9)), "shop %d: to the stockroom" % n)
+		check(_clear(site, at.call(0.2, -4.6), at.call(2.2, -4.6)), "shop %d: and the store" % n)
+		check(_clear(site, at.call(2.3, 4.7), at.call(3.8, 4.7)), "shop %d: to the arcade" % n)
+	site.queue_free()
+	await _frames(2)
+
+
+func _test_a_shop_comes_down() -> void:
+	var site := await _site(1)
+	var h := site.houses[0]
+	h.open()
+	for i: int in h.structure.supports.slice(0, h.structure.needed()):
+		h.take_out(i)
+	await _frames(int(60 * (House.COUNTDOWN + 2.5)))
+	check(h.lot.down and not h._far_mesh.visible and not h._far_out.visible, "a shop comes down, awnings and all")
+	site.queue_free()
+	await _frames(2)
+
+
 func _clear(site: Site, from: Vector3, to: Vector3) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
 	var s := CapsuleShape3D.new()
@@ -347,6 +453,148 @@ func _clear(site: Site, from: Vector3, to: Vector3) -> bool:
 	q.transform.origin = from + Vector3.UP * 0.92
 	q.motion = to - from
 	return site.get_world_3d().direct_space_state.cast_motion(q)[0] > 0.99
+
+
+func _index_of(h: House, id: String) -> int:
+	return h.lot.get_plan().things.find_custom(func(t): return t.id == id)
+
+
+func _test_heavy_swing_in_the_world() -> void:
+	var site := await _site()
+	var h := site.houses[0]
+	Game.progress.levels["strength"] = 2
+	var i := _index_of(h, "mug")
+	var at := h.middle_of(h._things[i])
+	site.player.global_position = Vector3(at.x, h.global_position.y + 0.05, at.z + 1.0)
+	site.player.face(at)
+	await _frames(3)
+	Input.action_press("heavy")
+	await _frames(20)
+	check(site.player.wound > 0.1 and site.player.wound < 1.0, "holding draws it back")
+	await _frames(80)
+	check(site.player.wound == 1.0, "all the way")
+	Input.action_release("heavy")
+	await _frames(30)
+	check(site.player.wound == 0.0 and h.lot.gone.has(i), "letting go lands it, and the mug breaks at once")
+	site.queue_free()
+	await _frames(2)
+
+
+func _test_throwing() -> void:
+	var site := await _site()
+	Game.progress.levels["strength"] = 30
+	var h := site.houses[0]
+	var p := site.player
+	var i := _index_of(h, "microwave")
+	if i < 0:
+		i = _index_of(h, "toaster")
+	var body: StaticBody3D = h._things[i]
+	check(Carry.can_take(body) and not Carry.can_take(h._things[_index_of(h, "room_wall")]), "loose things can be picked up, walls can't")
+	p.carry.take(body)
+	check(p.carry.full() and h.lot.out.has(i) and not h._things.has(i), "it's in your hands")
+	var worth := h.lot.inside_left()
+	check(is_equal_approx(worth - h.lot.inside_left(true), p.carry.row().value), "and still yours to break")
+	# Down on the floor, up again, then at a wall.
+	p.global_position = h.global_transform * Vector3(-2.0 * h.lot.plan.mirror, 0.05, 3.6)
+	p.face(h.global_transform * Vector3(-1.4 * h.lot.plan.mirror, 0.0, 2.7))
+	await _frames(3)
+	p.use()
+	check(not p.carry.full() and h._things.has(i) and h.lot.out.is_empty(), "it goes down where you look")
+	if h._things.has(i):
+		check(h._things[i].global_position.distance_to(p.global_position) < 2.5, "in front of you")
+		p.carry.take(h._things[i])
+	var chain := Game.chain
+	p.face(h.global_transform * Vector3(-1.2 * h.lot.plan.mirror, 1.2, 2.0))
+	await _frames(2)
+	var t := p.throw()
+	check(not p.carry.full() and is_instance_valid(t), "it's thrown")
+	await _frames(60)
+	check(h.lot.gone.has(i) and h.lot.out.is_empty(), "and breaks on the wall")
+	check(Game.chain > chain and Game.progress.money > 0.0, "and pays")
+	# Two for one: a mug at the table lamp.
+	var mug := _index_of(h, "mug")
+	var lamp := _index_of(h, "table_lamp")
+	var at := h.middle_of(h._things[lamp])
+	p.carry.take(h._things[mug])
+	t = Thrown.make(h, mug)
+	p.carry._let_go()
+	site.add_child(t)
+	t.global_position = at + Vector3(0, 0.6, 0)
+	t.linear_velocity = Vector3(0, -9, 0)
+	var before: int = h.lot.gone.size()
+	await _frames(30)
+	check(h.lot.gone.size() >= before + 2 and h.lot.gone.has(lamp) and h.lot.gone.has(mug), "both things break")
+	# Its house shut meanwhile, a carried thing still breaks and pays.
+	var cup := _index_of(h, "wine_glass")
+	if h._things.has(cup):
+		p.carry.take(h._things[cup])
+		site.set_process(false)
+		h.close()
+		p.global_position = h.safe_spot()
+		p.face(p.global_position + Vector3(0, 0.2, -1))
+		await _frames(2)
+		p.throw()
+		await _frames(120)
+		check(h.lot.gone.has(cup) and h.lot.out.is_empty(), "wherever it's thrown")
+	site.queue_free()
+	await _frames(2)
+
+
+func _test_guns() -> void:
+	var site := await _site(1)
+	var h := site.houses[0]
+	var p := site.player
+	h.open()
+	Game.progress.levels["strength"] = 3
+	Game.progress.tools["pistol"] = 0
+	Game.progress.tools["shotgun"] = 0
+	Game.progress.hold("pistol")
+	check(p.armed() and p.rounds_left() == Player.MAGS.pistol, "it's loaded")
+	# At a wall: nothing.
+	p.global_position = h.global_transform * Vector3(0, 0.05, -12)
+	p.face(h.global_transform * Vector3(-3.0, 1.5, -6))
+	await _frames(3)
+	p.shoot()
+	check(h._hp.is_empty() and h.lot.walls_gone.is_empty(), "guns do nothing to brick")
+	# Through one pane and into what's behind.
+	var w := _index_of(h, "shop_window")
+	var x: Transform3D = h._things[w].global_transform
+	p.global_position = x * Vector3(0.3, 0.0, 5.0)
+	p.global_position.y = 0.05
+	p.face(x * Vector3(0.3, 1.4, -0.1))
+	await _frames(3)
+	p.shoot()
+	check(h.health(h._things[w]) < 1.0, "the window takes it")
+	var struck := {}
+	p._trace(-p.camera.global_basis.z, 1.0, struck, {})
+	check(struck.size() == 2, "and lets the shot through to what's behind")
+	for n in 40:
+		if h.lot.gone.has(w):
+			break
+		p.rounds["pistol"] = 9
+		p.shoot()
+	var pay := Rules.payout(Catalog.thing("shop_window").value, 1.0, 0, false, true)
+	check(h.lot.gone.has(w) and Game.progress.earned >= pay and pay < Catalog.thing("shop_window").value, "and breaks, for less")
+	p.rounds["pistol"] = 1
+	p.shoot()
+	check(p._reloading > 0.0, "the last shot reloads it")
+	await _frames(80)
+	check(p.rounds_left() == Player.MAGS.pistol, "which doesn't take long")
+	Game.progress.hold("shotgun")
+	var shelf := _index_of(h, "stocked_shelf")
+	var at := h.middle_of(h._things[shelf])
+	var in_front: Vector3 = h._things[shelf].global_basis.z
+	p.global_position = at + in_front * 2.2
+	p.global_position.y = h.global_position.y + 0.05
+	p.face(at)
+	await _frames(3)
+	for n in 6:
+		if h._things.has(shelf):
+			p.rounds["shotgun"] = 5
+			p.shoot()
+	check(h.lot.gone.has(shelf), "the shotgun takes a shelf")
+	site.queue_free()
+	await _frames(2)
 
 
 func _test_a_house_comes_down() -> void:

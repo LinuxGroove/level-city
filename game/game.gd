@@ -51,6 +51,7 @@ func _process(delta: float) -> void:
 func broke(lot: Lot, thing_index: int, shot := false) -> Dictionary:
 	var t := Catalog.thing(lot.get_plan().things[thing_index].id)
 	lot.gone[thing_index] = true
+	lot.out.erase(thing_index)
 	progress.count_broken(t.id)
 	var clean := randf() < Rules.clean_chance(progress.level("good_eye"))
 	var paid := progress.pay(t.value, chain, clean, shot)
@@ -69,8 +70,8 @@ func bump_chain() -> void:
 
 ## A building came down: its own value, and a quarter of what was still inside.
 func collapsed(lot: Lot) -> Dictionary:
-	var inside := lot.inside_left()
-	var buried := lot.things_left()
+	var inside := lot.inside_left(true)
+	var buried := lot.things_left(true)
 	var shell := progress.pay(lot.building.value)
 	var rest := progress.pay(inside * float(Catalog.data().keep))
 	lot.down = true
@@ -78,6 +79,19 @@ func collapsed(lot: Lot) -> Dictionary:
 	earned.emit(shell + rest, lot.building)
 	save_game()
 	return {"shell": shell, "buried_pay": rest, "buried": buried, "stripped": lot.gone.size()}
+
+
+## The share of a district that has to be down before the next one's permit.
+const PERMIT_AT := 0.5
+
+
+## Whether the next district's permit can be bought yet, money aside.
+func permit_open() -> bool:
+	return progress.district + 1 < Catalog.BUILT and city.district_done(progress.district) >= PERMIT_AT
+
+
+func buy_permit() -> bool:
+	return permit_open() and progress.buy_permit(progress.district + 1)
 
 
 func say(who: String, text: String) -> void:

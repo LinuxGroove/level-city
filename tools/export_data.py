@@ -44,7 +44,7 @@ def catalog():
         "upgrades": [{"id": slug(u[0]), "name": u[0], "price": u[1], "growth": u[2], "levels": u[3], "text": u[4]}
                      for u in b.UPGRADES],
         "tune_prices": b.TUNE_PRICES, "tune": b.TUNE, "good_at": b.GOOD_AT, "gun_pay": b.GUN_PAY, "keep": b.KEEP,
-        "clearance": b.CLEARANCE,
+        "clearance": b.CLEARANCE, "heavy": b.HEAVY, "throw": b.THROW,
     }
 
 
@@ -54,13 +54,14 @@ def cases(n=300):
     for _ in range(n):
         t, r = rnd.choice(b.TOOLS), rnd.choice(b.ITEMS + b.BUILDINGS)
         lv, tune = rnd.randint(0, 40), rnd.randint(0, 4)
-        strength = 1 + lv + t[3]
+        wind = rnd.choice([0, 0, 0.5, 1])
+        strength = 1 + lv + t[3] + (b.HEAVY["strength"] if wind == 1 else 0)
         ok = r[4] in t[2] and strength >= r[6]
         over = min(1 + 0.05 * (strength - r[6]), 2)
-        hit = t[4] * b.TUNE ** tune * 1.09 ** lv * over * (b.GOOD_AT if r[3] in t[8] else 1) if ok else 0
+        hit = t[4] * b.TUNE ** tune * 1.09 ** lv * over * (b.GOOD_AT if r[3] in t[8] else 1) * (1 + (b.HEAVY["damage"] - 1) * wind) if ok else 0
         salvage, chain, clean = rnd.randint(0, 28), rnd.choice([1, 1.25, 1.6, 2]), rnd.random() < 0.2
         pay = r[8] * chain * (1 + 0.08 * salvage) * (5 if clean else 1) * (b.GUN_PAY if t[9] else 1)
-        out.append({"tool": slug(t[0]), "thing": slug(r[0]), "strength_level": lv, "tune": tune, "breaks": ok, "damage": hit,
+        out.append({"tool": slug(t[0]), "thing": slug(r[0]), "strength_level": lv, "tune": tune, "wind": wind, "breaks": ok, "damage": hit,
                     "salvage": salvage, "chain": chain, "clean": clean, "payout": pay})
     return out
 

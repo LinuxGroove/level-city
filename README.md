@@ -2,7 +2,7 @@
 
 A first person incremental game about taking down a city everyone has already left. You start in an empty house with a wine glass and your bare hands, and you finish when the skyline is flat.
 
-This is an early build. **Maple Court**, the first of six districts, can be played from start to end: 60 houses, 24 kinds of thing to break and the first five tools.
+This is an early build. The first two of six districts can be played from start to end: **Maple Court**, 60 houses, and **Market Row**, 64 corner shops. Between them there are 38 kinds of thing to break and seven tools.
 
 ## Play it from source
 
@@ -17,20 +17,25 @@ godot --path .
 |---|---|---|
 | Move, look | WASD, mouse | Sticks |
 | Swing (hold to keep swinging) | Left button | RT |
-| Use the van | E | X |
+| Heavy swing: hold to wind up, let go to hit | Right button | LT |
+| Pick up, put down, use the van | E | X |
+| Throw what you're carrying | Left button, or hold right to aim and let go | RT, or LT |
+| Guns: shoot, aim, reload | Left button, right button, R | RT, LT, X |
 | Clipboard: upgrades, tools, map | Tab | View |
 | Survey: show what holds a house up | Q | Y |
-| Change tool | Wheel, 1 to 5 | LB, RB |
+| Change tool | Wheel, 1 to 7 | LB, RB |
 | Jump | Space | A |
 | Pause | Esc | Menu |
 
 Break small things for money, and spend it on Strength. Buy tools at the green van, which parks near where you're working. Once you have a sledgehammer and enough Strength, survey a house, knock out the yellow walls and get clear.
 
+With bare hands or gloves you can pick up loose things and throw them, once you're a good deal stronger than they are. Once half of Maple Court is down, the permit for Market Row is on the clipboard's Map page, and you can drive back and forth from there. Guns are sold there; *Settings, Guns: off* takes them out of the game.
+
 ## What's in it, and what isn't yet
 
-Working: every thing in Maple Court breaks into its own pieces; what stood on it falls; walls, windows and doorways can be broken and walked through; a house that has lost enough of its street level walls comes down; lots go green over time; seven upgrades' worth of rules (six on sale); saves; the opening; settings and controller play.
+Working: every thing in both districts breaks into its own pieces; what stood on it falls; walls, windows and doorways can be broken and walked through; a house that has lost enough of its street level walls comes down; lots go green over time; heavy swings; carrying and throwing; the pistol and shotgun; seven upgrades; permits and travel; saves; the opening; settings and controller play.
 
-Not built yet: the other five districts, guns, machines and explosives, the crew, residents' notes and keepsakes, the practice yard, heavy swings and throwing, online boards, and packaging. The rules and numbers for all of the city are in place and tested.
+Not built yet: the other four districts, the rest of the guns, machines and explosives, the crew as people you can see (their pay bonus works), visible tune-ups, residents' notes and keepsakes, the practice yard, online boards, and packaging. The angle grinder is held back until there's something to cut. The rules and numbers for all of the city are in place and tested.
 
 ## Privacy
 

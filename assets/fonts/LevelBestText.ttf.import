@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://c8vkeqbxmkobm"
-path="res://.godot/imported/KenneyFutureNarrow.ttf-2c42293a559d06a765f0be0a21a3b640.fontdata"
+uid="uid://dx2hg3ey8lqqt"
+path="res://.godot/imported/LevelBestText.ttf-64f6634e8c83a8540e9d656d22a2e25d.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/KenneyFutureNarrow.ttf"
-dest_files=["res://.godot/imported/KenneyFutureNarrow.ttf-2c42293a559d06a765f0be0a21a3b640.fontdata"]
+source_file="res://assets/fonts/LevelBestText.ttf"
+dest_files=["res://.godot/imported/LevelBestText.ttf-64f6634e8c83a8540e9d656d22a2e25d.fontdata"]
 
 [params]
 

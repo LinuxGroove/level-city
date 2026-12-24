@@ -1322,5 +1322,15 @@
  "good_at": 1.5,
  "gun_pay": 0.8,
  "keep": 0.25,
- "clearance": 0.5
+ "clearance": 0.5,
+ "heavy": {
+  "wind": 1.5,
+  "damage": 2.5,
+  "strength": 2,
+  "hits": 1
+ },
+ "throw": {
+  "lift": 8,
+  "damage": 4
+ }
 }

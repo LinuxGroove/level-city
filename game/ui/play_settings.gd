@@ -13,6 +13,6 @@ static func make(width := 480) -> PlaySettings:
 	p.add_theme_constant_override("separation", 8)
 	for r: Array in [["Look speed", LOOK, "mouse_sensitivity"], ["Stick speed", STICK, "stick_sensitivity"], ["Invert look", SettingsPanel.ON_OFF, "invert_look"],
 			["Aim help", SettingsPanel.ON_OFF, "aim_help"], ["Head bob", AMOUNT, "bob"], ["Camera shake", AMOUNT, "shake"],
-			["Field of view", FOV, "fov"], ["Rumble", SettingsPanel.ON_OFF, "rumble"]]:
+			["Field of view", FOV, "fov"], ["Rumble", SettingsPanel.ON_OFF, "rumble"], ["Guns", SettingsPanel.ON_OFF, "guns"]]:
 		p.add_child(LGCycler.make(r[0], r[1], LGSettings.get_value("play", r[2]), func(v): LGSettings.set_value("play", r[2], v), width))
 	return p
