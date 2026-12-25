@@ -157,6 +157,14 @@ func _test_lots_fit() -> void:
 			seen.append(r)
 
 
+## Dot's line for a finished district works for every place, including ones past the written lines.
+func _test_district_lines() -> void:
+	check(Site.district_done_line(0) == "That's Maple Court. Listen to that. Birds.", "Maple Court's line")
+	check(Site.district_done_line(1) == "That's the whole Row. You can see the hill from here now.", "the Row's line")
+	for d in [Catalog.BUILT, Catalog.BUILT + 1, 7, -1]:
+		check(Site.district_done_line(d) != "", "district %d has a line" % d)
+
+
 func _test_heavy_and_throw_rules() -> void:
 	var p := Game.progress
 	var mug := Catalog.thing("mug")
