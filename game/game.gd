@@ -109,6 +109,9 @@ func snapshot() -> Dictionary:
 func restore(d: Dictionary) -> bool:
 	if int(d.get("version", 0)) != VERSION:
 		return false
+	# Check both sections before touching the game, so a damaged save leaves it as it was.
+	if typeof(d.get("progress")) != TYPE_DICTIONARY or typeof(d.get("city")) != TYPE_DICTIONARY:
+		return false
 	new_game()
 	progress.from_dict(d.progress)
 	city.from_dict(d.city)
@@ -129,8 +132,15 @@ func save_game() -> void:
 	for i in range(KEEP - 1, 0, -1):
 		var older := SAVE if i == 1 else "%s.%d" % [SAVE, i - 1]
 		if FileAccess.file_exists(older):
-			DirAccess.rename_absolute(older, "%s.%d" % [SAVE, i])
-	DirAccess.rename_absolute(SAVE + ".tmp", SAVE)
+			var err := DirAccess.rename_absolute(older, "%s.%d" % [SAVE, i])
+			if err != OK:
+				# Keep the current save as it is rather than overwrite a copy we failed to keep.
+				push_warning("Couldn't rotate %s: %s" % [older, error_string(err)])
+				DirAccess.remove_absolute(SAVE + ".tmp")
+				return
+	var swapped := DirAccess.rename_absolute(SAVE + ".tmp", SAVE)
+	if swapped != OK:
+		push_warning("Couldn't save: " + error_string(swapped))
 
 
 ## Loads the newest save that can be read.

@@ -16,7 +16,11 @@ static var _upgrades := {}
 
 static func data() -> Dictionary:
 	if _data.is_empty():
-		_data = JSON.parse_string(FileAccess.get_file_as_string("res://data/catalog.json"))
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/catalog.json"))
+		if typeof(parsed) != TYPE_DICTIONARY:
+			push_error("res://data/catalog.json is missing or isn't valid JSON")
+			return {}
+		_data = parsed
 		for t: Dictionary in _data.things + _data.buildings:
 			_things[t.id] = t
 		for t: Dictionary in _data.tools:
