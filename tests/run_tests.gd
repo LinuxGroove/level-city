@@ -219,6 +219,26 @@ func _test_saves() -> void:
 	check(not Game.restore({"version": 99}), "a save from the future is refused")
 
 
+## A save with a section missing or garbled is refused before anything changes,
+## so load_game can move on to the older copy.
+func _test_damaged_saves_fall_back() -> void:
+	var p := Game.progress
+	var c := Game.city
+	p.money = 777.0
+	var good: Dictionary = JSON.parse_string(JSON.stringify(Game.snapshot()))
+	var damaged: Array = [
+		{"version": 1},
+		{"version": 1, "progress": good.progress},
+		{"version": 1, "city": good.city},
+		{"version": 1, "progress": "garbled", "city": good.city},
+		{"version": 1, "progress": good.progress, "city": null},
+	]
+	for d: Dictionary in damaged:
+		check(not Game.restore(d), "a save with a section missing or garbled is refused")
+	check(Game.progress == p and Game.city == c and p.money == 777.0, "and the game is left as it was")
+	check(Game.restore(good), "a whole save still loads")
+
+
 ## A tireless player with no legs: breaks whatever pays best, buys whatever is
 ## cheapest, and has to clear Maple Court without ever getting stuck.
 func _test_maple_court_can_be_cleared() -> void:

@@ -229,5 +229,9 @@ static var _windows := {}
 
 static func window_boxes(model: String) -> Dictionary:
 	if _windows.is_empty():
-		_windows = JSON.parse_string(FileAccess.get_file_as_string("res://data/panels.json"))
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/panels.json"))
+		if typeof(parsed) != TYPE_DICTIONARY:
+			push_error("res://data/panels.json is missing or isn't valid JSON")
+			return {}
+		_windows = parsed
 	return _windows.get(model, {})
