@@ -4,11 +4,17 @@ extends RefCounted
 ## between them exactly the things the catalogue counts.
 
 const SEED := 51
+## What each city after Saltmere is called, and how much dearer it is.
+const NAMES := ["Saltmere", "Brinewick", "Coldharbour", "Tinmouth", "Marlow Quay", "Ashby Deep"]
+const DEARER := 1.15
 
 var lots: Array[Lot] = []
+var number := 0            ## 0 for Saltmere.
 
 
-func _init() -> void:
+func _init(p_number := 0) -> void:
+	number = p_number
+	Catalog.set_prices(pow(DEARER, number))
 	for d in Catalog.data().districts.size():
 		var shells: Array[Dictionary] = []
 		for b: Dictionary in Catalog.buildings_in(d):
@@ -19,6 +25,7 @@ func _init() -> void:
 			var lot := Lot.new()
 			lot.index = lots.size()
 			lot.number = n
+			lot.seed = SEED + number
 			lot.building = shells[n]
 			for t: Dictionary in things:
 				# The same share-out as the balance script's, so the counts add up.
@@ -27,6 +34,11 @@ func _init() -> void:
 				if k > 0:
 					lot.counts[t.id] = k
 			lots.append(lot)
+	Letters.share_out(lots, SEED + number)
+
+
+func name() -> String:
+	return NAMES[number % NAMES.size()]
 
 
 func in_district(d: int) -> Array[Lot]:

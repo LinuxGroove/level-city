@@ -2,7 +2,7 @@
 
 A first person incremental game about taking down a city everyone has already left. You start in an empty house with a wine glass and your bare hands, and you finish when the skyline is flat.
 
-This is an early build. The first two of six districts can be played from start to end: **Maple Court**, 60 houses, and **Market Row**, 64 corner shops. Between them there are 38 kinds of thing to break and seven tools.
+The whole of Saltmere can be played from the first glass to the last tower: six districts, 334 buildings, more than a hundred kinds of thing to break and sixteen tools, from your bare hands to a wrecking ball. Then there's another city.
 
 ## Play it from source
 
@@ -20,24 +20,31 @@ If houses are missing their outsides, the import didn't finish: run the first li
 | Move, look | WASD, mouse | Sticks |
 | Swing (hold to keep swinging) | Left button | RT |
 | Heavy swing: hold to wind up, let go to hit | Right button | LT |
-| Pick up, put down, use the van | E | X |
+| Pick up, put down, take a keepsake, use the van | E | X |
 | Throw what you're carrying | Left button, or hold right to aim and let go | RT, or LT |
 | Guns: shoot, aim, reload | Left button, right button, R | RT, LT, X |
-| Clipboard: upgrades, tools, map | Tab | View |
+| Charges: stick one on, set them all off | Left button, right button | RT, LT |
+| Clipboard: upgrades, tools, notes, map | Tab | View |
 | Survey: show what holds a house up | Q | Y |
-| Change tool | Wheel, 1 to 7 | LB, RB |
+| Change tool | Wheel, 1 to 9 | LB, RB |
 | Jump | Space | A |
 | Pause | Esc | Menu |
 
-Break small things for money, and spend it on Strength. Buy tools at the green van, which parks near where you're working. Once you have a sledgehammer and enough Strength, survey a house, knock out the yellow walls and get clear.
+Break small things for money, and spend it on Strength. Buy tools at the green van, where Dot is, which parks near where you're working. Once you have a sledgehammer and enough Strength, survey a house, knock out the yellow walls and get clear.
 
-With bare hands or gloves you can pick up loose things and throw them, once you're a good deal stronger than they are. Once half of Maple Court is down, the permit for Market Row is on the clipboard's Map page, and you can drive back and forth from there. Guns are sold there; *Settings, Guns: off* takes them out of the game.
+Bigger buildings want bigger tools. Factories, offices and towers stand on columns: stick charges on them, step back and set them off. Take columns from all round and the building falls in its own footprint, which pays a quarter more. The excavator and the wrecking ball are driven from the cab and reach further than your arms.
 
-## What's in it, and what isn't yet
+With bare hands or gloves you can pick up loose things and throw them, once you're a good deal stronger than they are. Once half of a district is down, the permit for the next is on the clipboard's Map page (free if it's all down), and you can drive back and forth from there. Guns are sold from Market Row on; *Settings, Guns: off* takes them out of the game.
 
-Working: every thing in both districts breaks into its own pieces; what stood on it falls; walls, windows and doorways can be broken and walked through; a house that has lost enough of its street level walls comes down; lots go green over time; heavy swings; carrying and throwing; the pistol and shotgun; seven upgrades; permits and travel; saves; the opening; settings and controller play.
+The residents left forty cards on things around the city. Most ask you to break something. Twelve want a keepsake sent on: take it with the use button and drop it at the van. None can be missed; the crew find whatever a building buries.
 
-Not built yet: the other four districts, the rest of the guns, machines and explosives, the crew as people you can see (their pay bonus works), visible tune-ups, residents' notes and keepsakes, the practice yard, online boards, and packaging. The angle grinder is held back until there's something to cut. The rules and numbers for all of the city are in place and tested.
+Hire a crew from Market Row on. They add to what everything pays, finish off districts two behind yours, and sort your rubble into money while the game is shut, for up to eight hours.
+
+When the last building is down there's an ending, and then another city: a new layout, prices and pay 15% higher, and reputation to spend on a better start.
+
+## What isn't in it
+
+Online boards, a practice yard, tune-ups you can see on the tools, and packages for the stores. Nobody has yet played the whole ten hours by hand: the pacing comes from a bot (`tools/balance.py`), and the tests check that everything can be reached and broken and that every kind of building comes down.
 
 ## Privacy
 

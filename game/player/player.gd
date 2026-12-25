@@ -515,6 +515,8 @@ func stick_on() -> void:
 ## is. Guns break things and glass, never walls.
 func shoot() -> void:
 	var tool := Game.progress.tool()
+	if target and target.has_meta("person"):
+		return    # Never at people.
 	if rounds_left() <= 0:
 		reload()
 		return

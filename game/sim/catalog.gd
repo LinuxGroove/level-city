@@ -9,6 +9,7 @@ const BUILT := 6
 const NOT_YET := []
 
 static var _data := {}
+static var _dearer := 1.0
 static var _things := {}
 static var _tools := {}
 static var _upgrades := {}
@@ -23,7 +24,21 @@ static func data() -> Dictionary:
 			_tools[t.id] = t
 		for u: Dictionary in _data.upgrades:
 			_upgrades[u.id] = u
+		if _dearer != 1.0:
+			for row: Dictionary in _data.things + _data.buildings:
+				row.value = roundf(row.value * _dearer)
+			for row: Dictionary in _data.tools + _data.upgrades:
+				row.price = roundf(row.price * _dearer)
+			for row: Dictionary in _data.districts:
+				row.permit = roundf(row.permit * _dearer)
 	return _data
+
+
+## Later cities pay more and cost more, all by the same share.
+static func set_prices(dearer: float) -> void:
+	if dearer != _dearer:
+		_dearer = dearer
+		_data = {}
 
 
 ## A breakable thing or a whole building, by id.

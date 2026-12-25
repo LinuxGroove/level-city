@@ -232,7 +232,9 @@ func _test_saves() -> void:
 	Game.city.lots[9].cleared_at = 12.0
 	var was: Dictionary = JSON.parse_string(JSON.stringify(Game.snapshot()))
 	check(Game.restore(was), "a save loads")
-	check(JSON.parse_string(JSON.stringify(Game.snapshot())) == was, "and is the same afterwards")
+	var again: Dictionary = JSON.parse_string(JSON.stringify(Game.snapshot()))
+	again.progress.saved_at = was.progress.saved_at   # The clock moves on.
+	check(again == was, "and is the same afterwards")
 	check(Game.city.lots[3].gone.has(4) and Game.city.lots[9].down and Game.progress.level("strength") == 7, "with everything in it")
 	check(not Game.restore({"version": 99}), "a save from the future is refused")
 
@@ -758,12 +760,127 @@ func _test_charges() -> void:
 		await _frames(2)
 
 
+func _test_letters() -> void:
+	for n in 3:
+		var city := City.new(n)
+		var with := city.lots.filter(func(l: Lot): return l.letter >= 0)
+		check(with.size() == Letters.ALL.size(), "every card's left somewhere")
+		check(with.all(func(l: Lot): return l.letter_on() >= 0), "on something that's there")
+	City.new()
+	check(Letters.keepsakes() == 12, "twelve keepsakes")
+	var site := await _site()
+	Game.progress.levels["strength"] = 30
+	# A wish: break it, and they write back.
+	var wish: House = site.houses.filter(func(h: House): return h.lot.letter >= 0 and Letters.keepsake(h.lot.letter) == "")[0]
+	wish.open()
+	check(wish._card != null, "there's a card to see")
+	var i := wish.lot.letter_on()
+	site.hud.show_target(wish._things[i])
+	check(Game.progress.state_of(wish.lot.letter) == "read", "looking at it reads it")
+	wish.hit(wish._things[i], 1e9, Vector3.ZERO, Vector3.ZERO)
+	check(Game.progress.state_of(wish.lot.letter) == "done", "breaking it does what they asked")
+	# A keepsake: safe till it's in your pocket, and paid at the van.
+	var h: House = site.houses.filter(func(b: House): return b.lot.letter >= 0 and Letters.keepsake(b.lot.letter) != "")[0]
+	h.open()
+	var b: Node3D = h._things[h.lot.letter_on()]
+	check(not h.can_hit(b) and not h.loose(h.lot.letter_on()), "nothing you do can hurt it first")
+	site.player.target = b
+	site._use()
+	check(Game.progress.state_of(h.lot.letter) == "pocket" and h.can_hit(b), "take it, and it can go")
+	var had := Game.progress.money
+	h.hit(b, 1e9, Vector3.ZERO, Vector3.ZERO)
+	check(Game.progress.state_of(h.lot.letter) == "pocket", "breaking what it was on doesn't post it")
+	site.player.target = null
+	site.player.global_position = site.van.global_position + Vector3(0, 0, 2)
+	site._use()
+	check(Game.progress.state_of(h.lot.letter) == "done" and Game.progress.money > had and Game.progress.sent() == 1, "the van does")
+	# One that's buried is found.
+	var last: House = site.houses.filter(func(q: House): return q.lot.letter >= 0 and Game.progress.state_of(q.lot.letter) == "")[0]
+	Game.collapsed(last.lot)
+	check(Game.progress.state_of(last.lot.letter) == "done", "the crew find what's buried")
+	check(site.people.size() == 1 and site.people[0].who == "Dot", "Dot's by the van")
+	Game.progress.levels["crew"] = 3
+	Game.progress.changed.emit()
+	check(site.people.size() == 4, "and so are the crew")
+	site.clipboard.open("notes")
+	check(site.clipboard._list.get_child_count() == 4, "the clipboard keeps the cards")
+	site.queue_free()
+	await _frames(2)
+
+
+func _test_crew_work() -> void:
+	Game.new_game()
+	var p := Game.progress
+	p.rubble = 1000.0
+	check(p.sort_rubble(8 * 3600.0) == 0.0, "no crew, no sorting")
+	p.levels["crew"] = 4
+	check(absf(p.sort_rubble(4 * 3600.0) - 250.0) < 0.01 and absf(p.rubble - 750.0) < 0.01, "half the crew, half the night, a quarter of it")
+	check(p.sort_rubble(-500.0) == 0.0, "turning the clock back pays nothing")
+	p.levels["crew"] = 8
+	check(p.sort_rubble(1e9) == 750.0 and p.rubble == 0.0, "never more than there is")
+	p.district = 2
+	p.place = 2
+	var had := p.money
+	Game._mop_up(Game.MOP_UP + 1.0)
+	var down := Game.city.lots.filter(func(l: Lot): return l.down)
+	check(down.size() == 1 and down[0].district() == 0 and down[0].letter < 0 and p.money > had, "the crew finish off an old district")
+	Game._mop_up(Game.MOP_UP - 1.0)
+	check(Game.city.standing() == Game.city.lots.size() - 1, "in their own time")
+	for l in Game.city.in_district(2):
+		l.down = true
+	check(Game.permit_price() == 0.0 and Game.buy_permit(), "a district that's all down opens the next for nothing")
+
+
+func _test_the_ending_and_the_next_city() -> void:
+	Game.new_game()
+	for l in Game.city.lots:
+		l.down = true
+	for k in Letters.ALL.size():
+		Game.progress.letters[str(k)] = "done"
+	var plain: float = Catalog.tool("axe").price
+	var worth: float = Catalog.thing("wine_glass").value
+	var site := await _site()
+	site.end()
+	check(site.ending != null and not site.player.active, "it ends")
+	for i in Ending.CAPTIONS.size():
+		site.ending._next()
+	check(site.ending._roll != null and Ending.lines().size() > 40, "the credits roll")
+	site.ending._offer()
+	check(Game.progress.reputation == 18, "six districts and twelve keepsakes")
+	site.ending._fill()
+	for id: String in Progress.PERKS:
+		site.ending._take(id)
+	check(Game.progress.perks.size() == 4 and Game.progress.reputation == 0, "which buys the lot")
+	check(Game.earn_reputation() == 0, "once")
+	site.ending._stay()
+	check(site.ending == null and site.player.active, "you can stay")
+	site.leaving = true
+	site.queue_free()
+	await _frames(2)
+	Game.next_city()
+	var p := Game.progress
+	check(Game.city.number == 1 and Game.city.standing() == Game.city.lots.size(), "another city, all of it standing")
+	check(p.held == "work_gloves" and p.level("crew") == 3 and p.most_tune_ups() == 5 and p.kept == 12 and p.past.size() == 1, "with what you've earned")
+	check(Catalog.tool("axe").price == roundf(plain * City.DEARER) and Catalog.thing("wine_glass").value >= worth, "at the new prices")
+	Game.bump_chain()
+	check(Game.chain_left == Rules.CHAIN_TIME + Rules.CHAIN_LONGER, "and a longer chain")
+	p.tools["axe"] = 4
+	p.money = 1e6
+	check(p.buy_tune_up("axe") and not p.can_tune("axe"), "a fifth tune-up")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(Game.snapshot()))
+	Game.new_game()
+	check(Catalog.tool("axe").price == plain, "Saltmere's prices are its own")
+	check(Game.restore(d) and Game.city.number == 1 and Game.progress.perks.size() == 4 and Catalog.tool("axe").price > plain, "and it's all in the save")
+	Game.new_game()
+
+
 func _test_a_house_comes_down() -> void:
 	var site := await _site()
 	_equip()
 	var h := site.houses[0]
 	var inside := h.lot.things_left()
 	var worth := h.lot.inside_left()
+	var card := Letters.pay(h.lot.letter, 0) if h.lot.letter >= 0 else 0.0   # Whoever wrote pays too.
 	site.player.global_position = h.global_position + Vector3(0, 0.1, 0)
 	for i: int in h.structure.supports.slice(0, h.structure.needed()):
 		h.take_out(i)
@@ -773,7 +890,7 @@ func _test_a_house_comes_down() -> void:
 	await _frames(int(60 * (House.COUNTDOWN + 2.5)))
 	check(h.lot.down and not h.is_open, "then it's down")
 	check(not h.contains(site.player.global_position), "and you're outside")
-	check(near(Game.progress.earned, h.lot.building.value + worth * float(Catalog.data().keep)), "paid for the shell and a quarter of what was in it")
+	check(near(Game.progress.earned, h.lot.building.value + worth * float(Catalog.data().keep) + card), "paid for the shell and a quarter of what was in it")
 	check(Game.city.standing() == 333 and inside > 0, "one fewer in the city")
 	check(Game.restore(JSON.parse_string(JSON.stringify(Game.snapshot()))) and Game.city.lots[0].down, "and it stays down")
 	site.queue_free()

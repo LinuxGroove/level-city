@@ -120,7 +120,7 @@ var family := {}
 
 func _init(lot: Lot) -> void:
 	var rnd := RandomNumberGenerator.new()
-	rnd.seed = hash([City.SEED, lot.index])
+	rnd.seed = hash([lot.seed, lot.index])
 	mirror = -1.0 if rnd.randf() < 0.5 else 1.0
 	_build(lot, rnd)
 

@@ -55,6 +55,7 @@ const STAIRS_WIDE := 1.0
 const HELD_UP := ["floor", "roof", "post", "cornice", "mass"]
 
 static var _far := {}
+static var _card_mesh: QuadMesh
 
 var lot: Lot
 var structure: Structure
@@ -70,6 +71,7 @@ var _things := {}          ## Thing index: its StaticBody3D.
 var _on := {}              ## Thing index: the index of what it stands on, or -1.
 var _hp := {}              ## "p3" or "t12": damage it can still take.
 var _garden: Garden
+var _card: MeshInstance3D  ## The letter somebody left.
 
 
 static func make(p_lot: Lot, at: Transform3D, p_debris: Debris) -> House:
@@ -174,7 +176,26 @@ func middle_of(body: Node3D) -> Vector3:
 
 
 func can_hit(body: Node) -> bool:
-	return body.has_meta("thing") or not _held_up(lot.plan.panels[body.get_meta("panel")])
+	if body.has_meta("thing"):
+		return not keeping(body.get_meta("thing"))
+	return not _held_up(lot.plan.panels[body.get_meta("panel")])
+
+
+## Whether somebody wants something off this thing before it's broken.
+func keeping(i: int) -> bool:
+	return lot.letter >= 0 and Letters.keepsake(lot.letter) != "" and i == lot.letter_on() \
+			and Game.progress.state_of(lot.letter) not in ["pocket", "done"]
+
+
+func letter_at(body: Node) -> int:
+	return lot.letter if lot.letter >= 0 and body.has_meta("thing") and body.get_meta("thing") == lot.letter_on() else -1
+
+
+## You've got the keepsake: the card comes off.
+func take_letter() -> void:
+	if _card:
+		_card.queue_free()
+		_card = null
 
 
 static func _held_up(p: Dictionary) -> bool:
@@ -235,7 +256,7 @@ func break_loose(i: int, x: Transform3D, from: Vector3) -> void:
 func loose(i: int) -> bool:
 	var id: String = lot.plan.things[i].id
 	var size := _size(id)
-	return id not in FIXED and maxf(size.x, maxf(size.y, size.z)) <= TOO_LONG
+	return id not in FIXED and not keeping(i) and maxf(size.x, maxf(size.y, size.z)) <= TOO_LONG
 
 
 ## Takes a thing out of its place, to be carried.
@@ -293,7 +314,7 @@ func _drop(i: int) -> void:
 			return
 		var row := Catalog.thing(lot.plan.things[i].id)
 		Fx.at.play(Fx.sound_for(row.material), body.global_position, -6.0)
-		if Game.progress.owned_tool_for(row) != "" and row.integrity <= 60.0 * maxf(fall, 0.4):
+		if not keeping(i) and Game.progress.owned_tool_for(row) != "" and row.integrity <= 60.0 * maxf(fall, 0.4):
 			_break_thing(i, body.global_position + Vector3.UP)
 		else:
 			_drop_all(i))
@@ -624,7 +645,37 @@ func _add_thing(i: int) -> void:
 		else:
 			var by: Vector3 = t.get("scale", Vector3.ONE)
 			Kit.box_shape(b, _size(t.id).max(Vector3.ONE * 0.05) * by, _middle(t.id) * by)
+	if lot.letter >= 0 and Game.progress.state_of(lot.letter) not in ["pocket", "done"] and i == lot.letter_on():
+		_card = _letter_card(t)
+		b.add_child(_card)
 	_inside.add_child(b)
+
+
+## A card stood on top of the thing it's about, turned to whoever's looking.
+static func _letter_card(t: Dictionary) -> MeshInstance3D:
+	if _card_mesh == null:
+		var img := Image.create(40, 28, false, Image.FORMAT_RGB8)
+		img.fill(Color("fff6dc"))
+		img.fill_rect(Rect2i(0, 0, 40, 3), Color("ffc42e"))
+		for row: Array in [[8, 30], [13, 26], [18, 31], [23, 16]]:
+			img.fill_rect(Rect2i(5, row[0], row[1], 2), Color("54607c"))
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = ImageTexture.create_from_image(img)
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_card_mesh = QuadMesh.new()
+		_card_mesh.size = Vector2(0.2, 0.14)
+		_card_mesh.material = mat
+	var m := MeshInstance3D.new()
+	m.mesh = _card_mesh
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Never higher than you'd notice, or up in a ceiling.
+	var top := _middle(t.id).y + _size(t.id).y / 2.0 + 0.1
+	m.position = Vector3(_middle(t.id).x, minf(top, 1.65), _middle(t.id).z)
+	if top > 1.65:
+		m.position.z += _size(t.id).z / 2.0 + 0.12
+	return m
 
 
 ## A thing's model, and how it sits: a shop's sign is its own, in the same size.

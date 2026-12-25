@@ -6,7 +6,7 @@ extends CanvasLayer
 
 signal closed
 
-const PAGES := [["me", "Me"], ["tools", "Tools"], ["map", "Map"]]
+const PAGES := [["me", "Me"], ["tools", "Tools"], ["notes", "Notes"], ["map", "Map"]]
 const WIDTH := 760
 
 var site: Site
@@ -93,6 +93,8 @@ func _build(focus := "") -> void:
 			_me()
 		"tools":
 			_tools()
+		"notes":
+			_notes()
 		"map":
 			_map()
 	for b: Node in _list.find_children("*", "Button", true, false):
@@ -158,6 +160,32 @@ func _tools() -> void:
 			_row(t.id, t.name, text, "Yours", false, func(): pass)
 
 
+## The cards you've found, what's come back, and how many there are.
+func _notes() -> void:
+	var p := Game.progress
+	_list.add_child(SiteTheme.label("%d of %d cards found.  %d of %d keepsakes sent up the hill." % [p.letters.size(), Letters.ALL.size(), p.sent(), Letters.keepsakes()], 17, SiteTheme.YELLOW, false))
+	if p.letters.is_empty():
+		_list.add_child(SiteTheme.label("People left cards on some of the things. Look out for them.", 17, SiteTheme.DIM, false))
+	for k in Letters.ALL.size():
+		var state := p.state_of(k)
+		if state == "":
+			continue
+		var l: Array = Letters.ALL[k]
+		var plate := PanelContainer.new()
+		plate.add_theme_stylebox_override("panel", SiteTheme.box(Color("262d43"), 10, 16))
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 2)
+		plate.add_child(col)
+		col.add_child(SiteTheme.label(l[1], 18))
+		var then: String = l[3] if state == "done" else "%s: take it to the van" % Letters.keepsake(k) if state == "pocket" else Catalog.thing(l[0]).name
+		for line: Array in [[l[2], SiteTheme.TEXT], [then, SiteTheme.YELLOW if state == "done" else SiteTheme.DIM]]:
+			var t := SiteTheme.label(line[0], 17, line[1], false)
+			t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			t.custom_minimum_size.x = WIDTH - 50
+			col.add_child(t)
+		_list.add_child(plate)
+
+
 func _buy(id: String, how: Callable) -> void:
 	if how.call():
 		Fx.at.play("buy", site.player.global_position, -8.0)
@@ -179,5 +207,13 @@ func _map() -> void:
 			_row(place.id, place.name, done, "You're here" if d == p.place else "Drive there", d != p.place, func(): site.travel(d))
 		elif d == p.district + 1:
 			var open := Game.permit_open()
+			var price := Game.permit_price()
 			_row(place.id, place.name, "The next district" if open else "Bring half of %s down first" % Catalog.district(p.district).name,
-				Rules.money(place.permit), open and p.money >= float(place.permit), _buy.bind(place.id, Game.buy_permit))
+				Rules.money(price) if price > 0.0 else "Free", open and p.money >= price, _buy.bind(place.id, Game.buy_permit))
+	if Game.city.standing() == 0:
+		_row("ending", "The hill road", "It's all down. Look back, or go on to the next one", "Go", true, _look_back)
+
+
+func _look_back() -> void:
+	visible = false
+	site.end()

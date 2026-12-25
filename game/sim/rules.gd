@@ -8,7 +8,10 @@ const CHAIN_STEP := 0.05
 const CHAIN_MAX := 2.0
 ## Seconds you have to break the next thing before the chain starts over.
 const CHAIN_TIME := 3.0
+const CHAIN_LONGER := 1.5
 const CLEAN_PAY := 5.0
+## The fifth tune-up, for those who've earned one, as a share of the tool's price.
+const FIFTH := 1.4
 
 
 ## `wind` is how far a heavy swing was drawn back, 0 to 1.
@@ -86,7 +89,8 @@ static func upgrade_price(upgrade: Dictionary, level: int) -> float:
 
 
 static func tune_price(tool: Dictionary, tune_ups: int) -> float:
-	return roundf(tool.price * float(Catalog.data().tune_prices[tune_ups]))
+	var shares: Array = Catalog.data().tune_prices
+	return roundf(tool.price * (float(shares[tune_ups]) if tune_ups < shares.size() else FIFTH))
 
 
 ## "$1,234", "$12.3K", "$4.56M".

@@ -12,6 +12,7 @@ const HINTS := [
 	["lift", "use", "Pick it up. It breaks what it hits."],
 	["throw", "heavy", "Hold to aim, let go to throw."],
 	["set_off", "heavy", "Step back, then set them off."],
+	["keepsake", "use", "Take it with you, then break this."],
 ]
 
 ## How many of your tools the bar shows at once.
@@ -288,6 +289,7 @@ func _process(delta: float) -> void:
 func _hints() -> void:
 	var p := Game.progress
 	(_prompt.get_parent() as Control).visible = site != null and site.at_van()
+	_prompt.set_action("use", "Hand in what they asked for" if p.letters.values().has("pocket") else "Tools for sale")
 	var show := ""
 	if p.broken.is_empty():
 		show = "swing" if site.nearest_house(site.player.global_position) and site.distance_to(site.nearest_house(site.player.global_position), site.player.global_position) < 0.5 else "move"
@@ -295,6 +297,8 @@ func _hints() -> void:
 		show = "clipboard"
 	elif p.tools.size() == 1 and p.money >= 150.0:
 		show = "van"
+	elif _wanted():
+		show = "keepsake"
 	elif not site.player.charges.placed.is_empty():
 		show = "set_off"
 	elif site.player.carry.full():
@@ -307,6 +311,10 @@ func _hints() -> void:
 	for h: Array in HINTS:
 		if h[0] == show:
 			_hint.set_action(h[1], h[2])
+
+
+func _wanted() -> bool:
+	return _target != null and is_instance_valid(_target) and _target.has_meta("thing") and (_target.get_meta("house") as House).keeping(_target.get_meta("thing"))
 
 
 ## Whether what you're looking at would give to a heavy swing and nothing less.
@@ -336,16 +344,34 @@ func show_target(body: Node3D) -> void:
 	_bounce_for = 0.0
 	_tag.visible = body != null
 	if body:
+		_read(body)
 		_tag_text()
 
 
+## The first time you look at something with a card on it, you read the card.
+func _read(body: Node3D) -> void:
+	var k: int = (body.get_meta("house") as House).letter_at(body) if body.has_meta("house") else -1
+	if k >= 0 and Game.progress.state_of(k) == "":
+		Game.progress.mark(k, "read")
+		say(Letters.ALL[k][1], Letters.ALL[k][2])
+		LGPlaytest.event("letter", {"which": k})
+
+
 func _tag_text() -> void:
+	if _target.has_meta("person"):
+		_tag.visible = true
+		_set_tag(_target.get_meta("person"), "On the job", SiteTheme.DIM, -1.0)
+		return
 	if _target.has_meta("protected"):
 		_tag.visible = true
 		_set_tag("Stays", "The trees and the fence round the site stay", SiteTheme.DIM, -1.0)
 		return
 	var house: House = _target.get_meta("house")
 	var row := house.row_of(_target)
+	if _wanted():
+		_tag.visible = true
+		_set_tag(house.name_of(_target), "Somebody wants this first:  %s" % Letters.keepsake(house.lot.letter), SiteTheme.YELLOW, -1.0)
+		return
 	if not house.can_hit(_target):
 		_tag.visible = false
 		return

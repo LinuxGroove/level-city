@@ -404,6 +404,59 @@ func shot_tool_ball() -> void:
 	await _frames(60)
 
 
+func shot_people() -> void:
+	Game.progress.levels["crew"] = 5
+	Game.progress.changed.emit()
+	site.player.global_position = site.van.global_transform * Vector3(-6.5, 0.1, 0.8)
+	site.player.face(site.van.global_transform * Vector3(-1.5, 1.2, 0.0))
+	await _frames(40)
+
+
+func shot_letter() -> void:
+	var h: House = site.houses.filter(func(b: House): return b.lot.letter == 0)[0]
+	h.open()
+	var at: Vector3 = h.middle_of(h._things[h.lot.letter_on()])
+	site.player.global_position = at + (h.global_position - at).normalized() * 1.5
+	site.player.global_position.y = h.global_position.y + h.lot.plan.floor_y(h.lot.plan.things[h.lot.letter_on()].storey) + 0.05
+	site.player.face(at)
+	await _frames(20)
+
+
+func _ended(steps: int) -> void:
+	for l in Game.city.lots:
+		l.down = true
+		l.cleared_at = -5000.0
+	for k in [1, 3, 5, 8]:
+		Game.progress.letters[str(k)] = "done"
+	site.queue_free()
+	await get_tree().process_frame
+	site = Site.new()
+	add_child(site)
+	await _frames(3)
+	site.end()
+	for i in steps:
+		site.ending._next()
+	await _frames(10)
+
+
+func shot_ending() -> void:
+	await _ended(1)
+
+
+func shot_sign() -> void:
+	await _ended(3)
+
+
+func shot_credits() -> void:
+	await _ended(4)
+	site.ending._roll.position.y = 40
+
+
+func shot_offer() -> void:
+	await _ended(3)
+	site.ending._offer()
+
+
 func shot_market() -> void:
 	await _row(Vector3(16, 0.1, 13.5), Vector3(-2, 2.6, 2))
 
