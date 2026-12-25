@@ -672,6 +672,24 @@ func _test_guns() -> void:
 	await _frames(2)
 
 
+func _test_the_scope() -> void:
+	var site := await _site(2)
+	_equip()
+	Game.progress.tools["long_rifle"] = true
+	Game.progress.held = "long_rifle"
+	Game.progress.changed.emit()
+	var p := site.player
+	p.set_physics_process(false)
+	await _frames(3)
+	check(p.hands.visible and not p.scoped(), "the rifle's in your hands")
+	p.hands.aiming = true
+	await _frames(30)
+	check(p.scoped() and not p.hands.visible and site.hud._scope.visible, "and out of the way of its scope")
+	p.hands.aiming = false
+	await _frames(30)
+	check(p.hands.visible and not site.hud._scope.visible, "then back")
+
+
 ## Every later tool in the hands of somebody strong enough, on something it's for.
 func _test_big_tools() -> void:
 	var jobs := [["knuckle_rig", 2, "wardrobe"], ["angle_grinder", 2, "fire_escape"], ["demolition_hammer", 3, "concrete_floor"], ["assault_rifle", 4, "computer"],

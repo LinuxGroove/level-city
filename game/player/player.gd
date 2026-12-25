@@ -264,12 +264,18 @@ func _steps(delta: float) -> void:
 		Fx.at.play(floor_kind, global_position, -16.0)
 
 
+## Looking down the long rifle's scope, not just raising it.
+func scoped() -> bool:
+	return Game.progress.held == "long_rifle" and _zoom < 0.45
+
+
 func _process(delta: float) -> void:
 	_shake = move_toward(_shake, 0.0, delta * 3.0)
 	var bob := float(LGSettings.get_value("play", "bob", 0.0)) * 0.03 * sin(_bob)
 	var shake := float(LGSettings.get_value("play", "shake", 0.0)) * _shake * 0.05
 	_zoom = move_toward(_zoom, (0.3 if Game.progress.held == "long_rifle" else 0.72) if armed() and hands.aiming else 1.0, delta * 4.0)
 	camera.fov = float(LGSettings.get_value("play", "fov", 80.0)) * _zoom
+	hands.visible = machine.kind == "" and not scoped()
 	_eyes = lerpf(_eyes, _eyes_to, minf(1.0, delta * 6.0))
 	camera.position = Vector3(randf_range(-1, 1) * shake, _eyes + bob + randf_range(-1, 1) * shake, 0)
 

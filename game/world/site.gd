@@ -300,6 +300,7 @@ func _on_warned(h: House, seconds: float) -> void:
 
 func _on_fell(h: House, result: Dictionary) -> void:
 	player.shake(1.0)
+	street.thin_skyline()
 	hud.show_collapse(h, result)
 	for p in people:
 		p.cheer()
@@ -320,6 +321,7 @@ func end() -> void:
 		return
 	player.active = false
 	hud.visible = false
+	street.thin_skyline()
 	Game.save_game()
 	ending = Ending.new()
 	ending.site = self
@@ -339,6 +341,7 @@ func _all_down() -> void:
 
 
 func _on_mopped(lot: Lot) -> void:
+	street.thin_skyline()
 	if Game.city.standing() == 0:
 		_all_down()
 		return

@@ -49,6 +49,7 @@ var _rack_key := ""
 var _count_left := 0.0
 var _wind_bar: ProgressBar
 var _rounds: Label
+var _scope := Scope.new()
 
 
 func _ready() -> void:
@@ -56,6 +57,8 @@ func _ready() -> void:
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scope.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(_scope)
 	add_child(_root)
 	_top()
 	_tag_box()
@@ -275,6 +278,7 @@ func _process(delta: float) -> void:
 		_count_left -= delta
 		_count.text = "Get clear!\n%d" % ceili(_count_left) if _count_left > 0.0 else ""
 	if site and site.player:
+		_scope.visible = site.player.scoped()
 		_wind_bar.visible = site.player.wound > Player.HARDLY
 		_wind_bar.value = site.player.wound
 	if _target and not is_instance_valid(_target):
@@ -337,6 +341,7 @@ func refresh_hands() -> void:
 		_rounds.text = "%d placed    %d / %d" % [p.charges.placed.size(), p.charges_left(), Player.BAGS[Game.progress.held]]
 	_rounds.reset_size()
 	_rounds.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 26)
+	_rounds.position.y -= 56    # Clear of a full rack.
 
 
 func show_target(body: Node3D) -> void:

@@ -30,6 +30,9 @@ const KERB := 0.15
 const START := -60.0
 const WEST := -76.0
 
+const SKYLINE := 420    ## Buildings on it when the whole city's up.
+
+var _far: MultiMesh
 var place := 0
 
 
@@ -376,13 +379,18 @@ func _hoarding() -> void:
 			add_child(mi)
 
 
+## As much of the skyline as there is of the city, down to none.
+func thin_skyline() -> void:
+	if _far:
+		_far.visible_instance_count = ceili(SKYLINE * Game.city.standing() / float(Game.city.lots.size()))
+
+
 ## The rest of Saltmere, and the hill everyone moved to.
 func _skyline() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 334
 	var at: Array[Transform3D] = []
-	# Fewer on the skyline as the city comes down.
-	for i in roundi(lerpf(60.0, 420.0, Game.city.standing() / float(Game.city.lots.size()))):
+	for i in SKYLINE:
 		var a := r.randf_range(-0.35, PI + 0.5)
 		var d := r.randf_range(150, 640)
 		var tall := remap(d, 130, 620, 9, 46) * r.randf_range(0.6, 1.4)
@@ -395,7 +403,8 @@ func _skyline() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://game/world/skyline.gdshader")
 	box.material = mat
-	many(self, box, at)
+	_far = many(self, box, at).multimesh
+	thin_skyline()
 	var hill := SphereMesh.new()
 	hill.radius = 1.0
 	hill.height = 1.0

@@ -144,7 +144,7 @@ static func mass(size: Vector3, mat: String, stack := []) -> Mesh:
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2(-1, -1))
 			st.add_vertex(v)
-		for v: Vector3 in [Vector3.ZERO, a, b]:    # Its underside, which is somebody's ceiling.
+		for v: Vector3 in [Vector3.ZERO, b, a]:    # Its underside, which is somebody's ceiling.
 			st.set_normal(Vector3.DOWN)
 			st.set_uv(Vector2(-1, -1))
 			st.add_vertex(v)
