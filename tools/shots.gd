@@ -286,6 +286,177 @@ func shot_carry() -> void:
 	site.player.set_physics_process(false)
 
 
+## The same in a later district, near its nth building.
+func _district(place: int, at: Vector3, look: Vector3, n := 0, tools := []) -> void:
+	site.queue_free()
+	await get_tree().process_frame
+	Game.new_game()
+	Game.progress.notes = {"opening": true, "dot_start": true, "dot_market": true, "dot_place_%d" % place: true}
+	Game.progress.district = place
+	Game.progress.place = place
+	Game.progress.money = [0, 61e3, 820e3, 6.2e6, 48e6, 910e6][place]
+	Game.progress.levels = {"strength": [0, 16, 20, 24, 30, 38][place]}
+	for t: String in ["work_gloves", "axe", "pickaxe", "sledgehammer"] + tools:
+		Game.progress.tools[t] = 0
+	Game.progress.held = tools[-1] if not tools.is_empty() else "sledgehammer"
+	site = Site.new()
+	add_child(site)
+	await _frames(3)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var h := site.houses[n]
+	site.van.visible = false
+	site.player.global_position = h.global_transform * at
+	site.player.face(h.global_transform * look)
+	site._open_near()
+	await _frames(20)
+
+
+func shot_oldtown() -> void:
+	await _district(2, Vector3(9, 0.1, 16.5), Vector3(-1, 4.0, 4), 2)
+
+
+func shot_flat() -> void:
+	await _district(2, Vector3(-1, 0.1, 4.6), Vector3(-1.6, 1.2, -2), 2)
+
+
+func shot_works() -> void:
+	await _district(3, Vector3(15, 0.1, 18), Vector3(0, 4.0, 4), 2)
+
+
+func shot_hall() -> void:
+	await _district(3, Vector3(-1.5, 0.1, 7.0), Vector3(1.0, 1.6, -3), 2)
+
+
+func shot_chimney() -> void:
+	await _district(3, Vector3(12, 0.1, 17), Vector3(0, 9.0, 0), 46)
+
+
+func shot_midtown() -> void:
+	await _district(4, Vector3(15, 0.1, 20), Vector3(0, 9.0, 2), 2)
+
+
+func shot_office() -> void:
+	await _district(4, Vector3(0, 0.1, 6.6), Vector3(-2.0, 1.2, -3), 2)
+
+
+func shot_canal() -> void:
+	await _district(4, Vector3(4, 0.1, -13.0), Vector3(-7, 0.6, -19), 2)
+
+
+func shot_spires() -> void:
+	await _district(5, Vector3(17, 0.1, 24), Vector3(-2, 17.0, 0), 2)
+
+
+func shot_lobby() -> void:
+	await _district(5, Vector3(0.6, 0.1, 9.4), Vector3(-2.5, 3.6, 0), 2)
+
+
+## Something in your hands, as you'd see it.
+func _holding(id: String, place := 2, at := Vector3(-1, 0.1, 4.6), look := Vector3(-1.6, 1.2, -2)) -> void:
+	await _district(place, at, look, 2, [id])
+	site.player.set_physics_process(false)
+
+
+func shot_tool_rifle() -> void:
+	await _holding("assault_rifle")
+
+
+func shot_tool_long() -> void:
+	await _holding("long_rifle")
+	site.player.hands.aiming = true
+	await _frames(20)
+
+
+func shot_tool_grinder() -> void:
+	await _holding("angle_grinder")
+	site.player.hands.aiming = true
+	await _frames(20)
+
+
+func shot_tool_breaker() -> void:
+	await _holding("demolition_hammer")
+
+
+func shot_tool_rig() -> void:
+	await _holding("knuckle_rig")
+
+
+func shot_tool_charges() -> void:
+	await _holding("shaped_charges", 4, Vector3(-1.5, 0.1, 3.4), Vector3(-2.9, 1.5, 0.8))
+	site.player._aim()
+	site.player.stick_on()
+	await _frames(40)
+
+
+func shot_tool_plan() -> void:
+	await _holding("implosion_plan", 4, Vector3(-1.5, 0.1, 3.4), Vector3(-2.9, 1.5, 0.8))
+
+
+func shot_tool_excavator() -> void:
+	await _holding("excavator", 4, Vector3(3.0, 0.1, 18.5), Vector3(5.6, 1.0, 13))
+	site.player.set_physics_process(true)
+	await _frames(60)
+
+
+func shot_tool_ball() -> void:
+	await _holding("wrecking_ball", 4, Vector3(3.0, 0.1, 20), Vector3(0.0, 2.6, 8))
+	site.player.set_physics_process(true)
+	await _frames(60)
+
+
+func shot_people() -> void:
+	Game.progress.levels["crew"] = 5
+	Game.progress.changed.emit()
+	site.player.global_position = site.van.global_transform * Vector3(-6.5, 0.1, 0.8)
+	site.player.face(site.van.global_transform * Vector3(-1.5, 1.2, 0.0))
+	await _frames(40)
+
+
+func shot_letter() -> void:
+	var h: House = site.houses.filter(func(b: House): return b.lot.letter == 0)[0]
+	h.open()
+	var at: Vector3 = h.middle_of(h._things[h.lot.letter_on()])
+	site.player.global_position = at + (h.global_position - at).normalized() * 1.5
+	site.player.global_position.y = h.global_position.y + h.lot.plan.floor_y(h.lot.plan.things[h.lot.letter_on()].storey) + 0.05
+	site.player.face(at)
+	await _frames(20)
+
+
+func _ended(steps: int) -> void:
+	for l in Game.city.lots:
+		l.down = true
+		l.cleared_at = -5000.0
+	for k in [1, 3, 5, 8]:
+		Game.progress.letters[str(k)] = "done"
+	site.queue_free()
+	await get_tree().process_frame
+	site = Site.new()
+	add_child(site)
+	await _frames(3)
+	site.end()
+	for i in steps:
+		site.ending._next()
+	await _frames(10)
+
+
+func shot_ending() -> void:
+	await _ended(1)
+
+
+func shot_sign() -> void:
+	await _ended(3)
+
+
+func shot_credits() -> void:
+	await _ended(4)
+	site.ending._roll.position.y = 40
+
+
+func shot_offer() -> void:
+	await _ended(3)
+	site.ending._offer()
+
+
 func shot_market() -> void:
 	await _row(Vector3(16, 0.1, 13.5), Vector3(-2, 2.6, 2))
 
@@ -357,3 +528,25 @@ func shot_rowtools() -> void:
 	site.player.global_position = site.van.global_position + Vector3(0, 0.3, 3)
 	site.clipboard.open("tools")
 	await _frames(5)
+
+
+## Every model of the later districts side by side, to check their colours.
+func shot_lineup() -> void:
+	var x := 0.0
+	var z := 0.0
+	for t: Dictionary in Catalog.things_in(1) + Catalog.things_in(2) + Catalog.things_in(3) + Catalog.things_in(4) + Catalog.things_in(5):
+		var mi := MeshInstance3D.new()
+		mi.mesh = Kit.thing(t.id)
+		var box := mi.mesh.get_aabb()
+		if x + box.size.x > 46.0:
+			x = 0.0
+			z -= 6.5
+		site.add_child(mi)
+		mi.global_position = Vector3(300 + x - box.position.x, 0.02, z)
+		x += box.size.x + 0.8
+	var cam := Camera3D.new()
+	site.add_child(cam)
+	cam.global_position = Vector3(323, 17, 24)
+	cam.look_at(Vector3(323, 0, -8))
+	cam.make_current()
+	site.hud.visible = false

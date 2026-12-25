@@ -1,0 +1,100 @@
+name: level-best
+title: "Level Best"
+adopt-info: level-best
+base: core24
+summary: A whole empty city has to come down. Start with your bare hands.
+description: |
+  Everyone has already left Saltmere, and it all has to come down. You
+  start in an empty house with a wine glass and your bare hands, and you
+  finish when the skyline is flat.
+
+  - Six districts and 334 buildings, from terraced houses to towers, with
+    more than a hundred kinds of thing to break
+  - Everything breaks into its own pieces: smash the crockery, then the
+    walls, then knock out what holds the building up and get clear
+  - Sixteen tools: gloves, axe, sledgehammer, angle grinder, charges, an
+    excavator and a wrecking ball among them, with guns you can turn off
+  - Spend what you earn on Strength, tools and a crew who work while the
+    game is shut
+  - Forty notes the residents left, and twelve keepsakes to send on
+  - An ending, and then another city
+  - A calm camera: head bob and shake are off unless you ask for them
+  - Plays offline, with a keyboard and mouse or a controller
+icon: icon.png
+grade: stable
+confinement: strict
+compression: lzo
+website: https://github.com/LinuxGroove/level-city
+source-code: https://github.com/LinuxGroove/level-city
+issues: https://github.com/LinuxGroove/level-city/issues
+
+platforms:
+  amd64:
+  arm64:
+
+apps:
+  level-best:
+    command: bin/level-best
+    extensions: [gnome]
+    plugs:
+      - audio-playback
+      - joystick
+      - network
+
+parts:
+  level-best:
+    plugin: nil
+    source: .
+    build-packages:
+      - curl
+      - unzip
+      - ca-certificates
+      - libfontconfig1
+    stage-packages:
+      - libasound2t64
+      - libpulse0
+      - libdecor-0-0
+      - libfontconfig1
+      - libudev1
+      - libwayland-client0
+      - libwayland-cursor0
+      - libwayland-egl1
+      - libxkbcommon0
+      - libx11-6
+      - libxcursor1
+      - libxext6
+      - libxi6
+      - libxinerama1
+      - libxrandr2
+      - libxrender1
+      - libdbus-1-3
+    override-pull: |
+      craftctl default
+      craftctl set version="$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)"
+    override-build: |
+      # Godot version used to export; keep in step with the project.
+      GODOT_VERSION=4.7.2
+      case "$CRAFT_ARCH_BUILD_FOR" in
+        amd64) ARCH=x86_64; PRESET=Linux ;;
+        arm64) ARCH=arm64; PRESET="Linux ARM64" ;;
+        *) echo "Unsupported architecture: $CRAFT_ARCH_BUILD_FOR"; exit 1 ;;
+      esac
+      BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+      curl -sSfL -o godot.zip "$BASE/Godot_v${GODOT_VERSION}-stable_linux.${ARCH}.zip"
+      curl -sSfL -o templates.tpz "$BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+      unzip -o -q godot.zip
+      GODOT="$PWD/Godot_v${GODOT_VERSION}-stable_linux.${ARCH}"
+      export HOME="$PWD/.home"
+      TEMPLATES="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+      mkdir -p "$TEMPLATES"
+      unzip -o -q -j templates.tpz "templates/linux_release.${ARCH}" templates/version.txt -d "$TEMPLATES"
+      "$GODOT" --headless --path . --import
+      mkdir -p "$CRAFT_PART_INSTALL/game" "$CRAFT_PART_INSTALL/bin"
+      "$GODOT" --headless --path . --export-release "$PRESET" "$CRAFT_PART_INSTALL/game/level-best"
+      test -f "$CRAFT_PART_INSTALL/game/level-best.pck"
+      install -m 755 snap/local/level-best "$CRAFT_PART_INSTALL/bin/"
+      cp CREDITS.md "$CRAFT_PART_INSTALL/game/"
+      # The add-ons' licenses ask to go wherever they do.
+      for addon in linuxgroove com.heroiclabs.nakama; do
+        install -D -m 644 "addons/$addon/LICENSE" "$CRAFT_PART_INSTALL/game/licenses/$addon.txt"
+      done

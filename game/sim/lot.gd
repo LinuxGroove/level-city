@@ -5,6 +5,8 @@ extends RefCounted
 
 var index := 0              ## In the whole city.
 var number := 0             ## In its district.
+var seed := 51             ## The city's own.
+var letter := -1           ## Which of Letters.ALL somebody left here, or -1.
 var building := {}          ## The catalogue row of the shell.
 var counts := {}            ## Thing id: how many it started with.
 var gone := {}              ## HousePlan thing index: true.
@@ -50,8 +52,20 @@ func things_left(here := false) -> int:
 
 func get_plan() -> HousePlan:
 	if plan == null:
-		plan = ShopPlan.new(self) if building.id == "corner_shop" else HousePlan.new(self)
+		match building.id:
+			"corner_shop": plan = ShopPlan.new(self)
+			"walk_up": plan = WalkUpPlan.new(self)
+			"factory": plan = FactoryPlan.new(self)
+			"chimney_stack": plan = ChimneyPlan.new(self)
+			"office_block": plan = OfficePlan.new(self)
+			"skyscraper": plan = TowerPlan.new(self)
+			_: plan = HousePlan.new(self)
 	return plan
+
+
+## Which of its things the letter's on, or -1.
+func letter_on() -> int:
+	return -1 if letter < 0 else get_plan().things.find_custom(func(t: Dictionary): return t.id == Letters.ALL[letter][0])
 
 
 func touched() -> bool:

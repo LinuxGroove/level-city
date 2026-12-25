@@ -11,7 +11,12 @@ const HINTS := [
 	["heavy", "heavy", "Hold to wind up a heavy swing, then let go. It'll break this."],
 	["lift", "use", "Pick it up. It breaks what it hits."],
 	["throw", "heavy", "Hold to aim, let go to throw."],
+	["set_off", "heavy", "Step back, then set them off."],
+	["keepsake", "use", "Take it with you, then break this."],
 ]
+
+## How many of your tools the bar shows at once.
+const RACK := 7
 
 var site: Site
 var _root: Control
@@ -37,13 +42,16 @@ var _card_col: VBoxContainer
 var _survey_tag: Label
 var _survey_plate: PanelContainer
 var _shown_money := 0.0
-var _target: Node3D
+var _target: Node3D:
+	get:
+		return _target if is_instance_valid(_target) else null
 var _bounce_for := 0.0
 var _dot_for := 0.0
 var _rack_key := ""
 var _count_left := 0.0
 var _wind_bar: ProgressBar
 var _rounds: Label
+var _scope := Scope.new()
 
 
 func _ready() -> void:
@@ -51,6 +59,8 @@ func _ready() -> void:
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scope.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(_scope)
 	add_child(_root)
 	_top()
 	_tag_box()
@@ -219,21 +229,25 @@ func _refresh() -> void:
 		_rack_key = key
 		_rack()
 	refresh_hands()
-	if _target and is_instance_valid(_target):
+	if _target:
 		_tag_text()
 
 
+## The tools either side of the one you're holding, and the next to buy.
 func _rack() -> void:
 	for c in _tools.get_children():
 		c.queue_free()
-	var next := false
+	var own := Game.progress.rack()
+	var from := clampi(own.find(Game.progress.held) - RACK / 2, 0, maxi(0, own.size() - RACK))
+	var show: Array = own.slice(from, from + RACK)
 	for t: Dictionary in Catalog.tools():
-		var owned: bool = Game.progress.tools.has(t.id)
-		if not Progress.usable(t):
-			continue
-		if not owned and (next or not Game.progress.on_sale(t.id)):
-			continue
-		var held: bool = t.id == Game.progress.held
+		if Game.progress.on_sale(t.id):
+			show.append(t.id)
+			break
+	for id: String in show:
+		var t := Catalog.tool(id)
+		var owned: bool = id in own
+		var held: bool = id == Game.progress.held
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", SiteTheme.box(SiteTheme.YELLOW if held else SiteTheme.PLATE_LIGHT if owned else Color(SiteTheme.PLATE_LIGHT, 0.4), 8, 14))
 		p.custom_minimum_size = Vector2(108, 0)
@@ -242,8 +256,6 @@ func _rack() -> void:
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		p.add_child(l)
 		_tools.add_child(p)
-		if not owned:
-			next = true
 
 
 func _district() -> void:
@@ -268,9 +280,10 @@ func _process(delta: float) -> void:
 		_count_left -= delta
 		_count.text = "Get clear!\n%d" % ceili(_count_left) if _count_left > 0.0 else ""
 	if site and site.player:
+		_scope.visible = site.player.scoped()
 		_wind_bar.visible = site.player.wound > Player.HARDLY
 		_wind_bar.value = site.player.wound
-	if _target and not is_instance_valid(_target):
+	if _tag.visible and _target == null:    # It went while you were looking at it.
 		show_target(null)
 	_since += delta
 	if _since > 0.5:
@@ -282,6 +295,7 @@ func _process(delta: float) -> void:
 func _hints() -> void:
 	var p := Game.progress
 	(_prompt.get_parent() as Control).visible = site != null and site.at_van()
+	_prompt.set_action("use", "Hand in what they asked for" if p.letters.values().has("pocket") else "Tools for sale")
 	var show := ""
 	if p.broken.is_empty():
 		show = "swing" if site.nearest_house(site.player.global_position) and site.distance_to(site.nearest_house(site.player.global_position), site.player.global_position) < 0.5 else "move"
@@ -289,6 +303,10 @@ func _hints() -> void:
 		show = "clipboard"
 	elif p.tools.size() == 1 and p.money >= 150.0:
 		show = "van"
+	elif _wanted():
+		show = "keepsake"
+	elif not site.player.charges.placed.is_empty():
+		show = "set_off"
 	elif site.player.carry.full():
 		show = "throw" if int(p.notes.get("threw", 0)) < 3 else ""
 	elif Carry.can_take(_target):
@@ -301,9 +319,14 @@ func _hints() -> void:
 			_hint.set_action(h[1], h[2])
 
 
+func _wanted() -> bool:
+	return _target != null and _target.has_meta("thing") and (_target.get_meta("house") as House).keeping(_target.get_meta("thing"))
+
+
 ## Whether what you're looking at would give to a heavy swing and nothing less.
 func _needs_heavy() -> bool:
-	if _target == null or not is_instance_valid(_target) or not _target.has_meta("house") or site.player.armed():
+	if _target == null or not _target.has_meta("house") or site.player.armed() \
+			or Player.STEADY.has(Game.progress.held) or Player.BAGS.has(Game.progress.held):
 		return false
 	var h: House = _target.get_meta("house")
 	var row := h.row_of(_target)
@@ -316,8 +339,11 @@ func refresh_hands() -> void:
 		return
 	var p := site.player
 	_rounds.text = "" if not p.armed() else "%d / %d" % [p.rounds_left(), Player.MAGS[Game.progress.held]] if p._reloading <= 0.0 else "Reloading"
+	if Player.BAGS.has(Game.progress.held):
+		_rounds.text = "%d placed    %d / %d" % [p.charges.placed.size(), p.charges_left(), Player.BAGS[Game.progress.held]]
 	_rounds.reset_size()
 	_rounds.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 26)
+	_rounds.position.y -= 56    # Clear of a full rack.
 
 
 func show_target(body: Node3D) -> void:
@@ -325,16 +351,34 @@ func show_target(body: Node3D) -> void:
 	_bounce_for = 0.0
 	_tag.visible = body != null
 	if body:
+		_read(body)
 		_tag_text()
 
 
+## The first time you look at something with a card on it, you read the card.
+func _read(body: Node3D) -> void:
+	var k: int = (body.get_meta("house") as House).letter_at(body) if body.has_meta("house") else -1
+	if k >= 0 and Game.progress.state_of(k) == "":
+		Game.progress.mark(k, "read")
+		say(Letters.ALL[k][1], Letters.ALL[k][2])
+		LGPlaytest.event("letter", {"which": k})
+
+
 func _tag_text() -> void:
+	if _target.has_meta("person"):
+		_tag.visible = true
+		_set_tag(_target.get_meta("person"), "On the job", SiteTheme.DIM, -1.0)
+		return
 	if _target.has_meta("protected"):
 		_tag.visible = true
-		_set_tag("Stays", "The trees and the lamps aren't on the list", SiteTheme.DIM, -1.0)
+		_set_tag("Stays", "The trees and the fence round the site stay", SiteTheme.DIM, -1.0)
 		return
 	var house: House = _target.get_meta("house")
 	var row := house.row_of(_target)
+	if _wanted():
+		_tag.visible = true
+		_set_tag(house.name_of(_target), "Somebody wants this first:  %s" % Letters.keepsake(house.lot.letter), SiteTheme.YELLOW, -1.0)
+		return
 	if not house.can_hit(_target):
 		_tag.visible = false
 		return
@@ -397,7 +441,7 @@ func show_survey(on: bool) -> void:
 	if on and site:
 		var h := site.nearest_house(site.player.global_position)
 		if h and h.is_open:
-			_survey_tag.text = "%s   %s left inside\nTake %d more of the yellow walls to bring it down" % [h.lot.building.name,
+			_survey_tag.text = "%s   %s left inside\nTake %d more of the yellow supports to bring it down" % [h.lot.building.name,
 				Rules.money(h.lot.inside_left()), h.structure.needed() - h.structure.lost()]
 	_survey_plate.visible = _survey_tag.text != ""
 	_survey_plate.reset_size()
@@ -407,7 +451,7 @@ func show_collapse(h: House, r: Dictionary) -> void:
 	for c in _card_col.get_children():
 		c.queue_free()
 	_card_col.add_child(SiteTheme.label("%s %d is down" % [h.lot.building.name, h.lot.number + 1], 20, SiteTheme.YELLOW))
-	for line: Array in [["The building", Rules.money(r.shell)], ["Broken by hand", "%d things" % r.stripped],
+	for line: Array in [["The building", Rules.money(r.shell) + ("  tidy, +25%" if r.tidy else "")], ["Broken by hand", "%d things" % r.stripped],
 			["Buried with it", "%d things, %s" % [r.buried, Rules.money(r.buried_pay)]]]:
 		var row := HBoxContainer.new()
 		var a := SiteTheme.label(line[0], 17, SiteTheme.DIM, false)

@@ -7,7 +7,8 @@ const SOUNDS := {
 	"wood": ["impactWood_medium", "impactPlank_medium", "impactWood_heavy"], "metal": ["impactMetal_medium", "impactTin_medium"],
 	"brick": ["impactMining", "stoneHit"], "plaster": ["impactSoft_heavy", "impactMining"], "paper": ["impactSoft_medium"],
 	"bounce": ["impactGeneric_light"], "punch": ["impactPunch_medium"], "swing": ["woosh"], "money": ["chips-stack-"],
-	"collapse": ["stonesHit", "impactMining", "stoneDragHit"], "buy": ["confirmation"], "pistol": ["pistol"], "shotgun": ["shotgun"], "reload": ["reload"], "no": ["error"],
+	"collapse": ["stonesHit", "impactMining", "stoneDragHit"], "buy": ["confirmation"], "pistol": ["pistol"], "shotgun": ["shotgun"], "assault_rifle": ["rifle"], "long_rifle": ["long_rifle"], "blast": ["blast"],
+	"grind": ["grind"], "knock": ["knock"], "ram": ["ram"], "arm": ["arm"], "reload": ["reload"], "no": ["error"],
 	"step_wood": ["footstep_wood"], "step_concrete": ["footstep_concrete"], "step_grass": ["footstep_grass"],
 }
 const PLAYERS := 14
@@ -19,6 +20,7 @@ var _players: Array[AudioStreamPlayer3D] = []
 var _next := 0
 var _dust: Array[GPUParticles3D] = []
 var _next_dust := 0
+var _sparks: GPUParticles3D
 
 
 func _enter_tree() -> void:
@@ -42,6 +44,8 @@ func _ready() -> void:
 		var d := _make_dust()
 		add_child(d)
 		_dust.append(d)
+	_sparks = _make_sparks()
+	add_child(_sparks)
 
 
 ## One of the recordings for `kind`, at random.
@@ -91,6 +95,14 @@ func dust(where: Vector3, size := 1.0, colour := Color("cbbda6")) -> void:
 	d.restart()
 
 
+## What a grinder throws off metal.
+func sparks(where: Vector3, out: Vector3) -> void:
+	_sparks.global_position = where
+	(_sparks.process_material as ParticleProcessMaterial).direction = (out + Vector3.UP * 0.6).normalized()
+	_sparks.emitting = true
+	_sparks.restart()
+
+
 ## A shot leaving the muzzle: a short, soft flash.
 func flash(where: Vector3) -> void:
 	var o := OmniLight3D.new()
@@ -122,6 +134,31 @@ func money(where: Vector3, amount: float, clean: bool, chain: float) -> void:
 	t.tween_property(l, "modulate:a", 0.0, 0.35).set_delay(0.55)
 	t.tween_property(l, "outline_modulate:a", 0.0, 0.35).set_delay(0.55)
 	t.chain().tween_callback(l.queue_free)
+
+
+func _make_sparks() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = 18
+	p.lifetime = 0.35
+	p.one_shot = true
+	p.emitting = false
+	p.explosiveness = 0.5
+	p.local_coords = false
+	p.visibility_aabb = AABB(Vector3.ONE * -3, Vector3.ONE * 6)
+	var m := ParticleProcessMaterial.new()
+	m.spread = 32.0
+	m.initial_velocity_min = 2.0
+	m.initial_velocity_max = 5.0
+	m.gravity = Vector3(0, -9.8, 0)
+	p.process_material = m
+	var dot := BoxMesh.new()
+	dot.size = Vector3(0.008, 0.008, 0.03)
+	var hot := StandardMaterial3D.new()
+	hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hot.albedo_color = Color("ffb648")
+	dot.material = hot
+	p.draw_pass_1 = dot
+	return p
 
 
 func _make_dust() -> GPUParticles3D:

@@ -87,10 +87,22 @@ const SPOTS := {
 		[-3.0, 0.9, -5.08, 0, 0, "kitchen_cabinet:0"]],
 	"tree_stump": [[-2.6, 0, -9.0, 20, 0]],
 	"dead_tree": [[2.9, 0, -10.6, 0, 0], [-3.6, 0, -13.2, 140, 0]],
+	# The gardens, and the pavement by the road.
+	"flower_pot": [[1.75, 0, 6.5, 0, 0], [-3.7, 0, 6.5, 40, 0], [0.6, 0, -6.6, 80, 0]],
+	"dustbin": [[4.75, 0, 4.6, -90, 0], [4.75, 0, 3.9, -84, 0]],
+	"garden_gnome": [[-4.6, 0, 7.6, 25, 0]],
+	"letterbox": [[1.75, 0, 9.25, 0, 0]],
+	"garden_fence": [[-5.0, 0, 8.8, 0, 0], [-3.05, 0, 8.8, 0, 0], [-1.1, 0, 8.8, 0, 0], [0.85, 0, 8.8, 0, 0], [5.0, 0, 8.8, 0, 0],
+		[-1.95, 0, -14.6, 0, 0], [0.0, 0, -14.6, 0, 0], [1.95, 0, -14.6, 0, 0]],
+	"garden_bench": [[-1.6, 0, 6.75, 0, 0]],
+	"water_butt": [[-4.65, 0, -4.4, 0, 0]],
+	"lamp_post": [[3.6, 0, 12.3, 90, 0]],
 }
 ## How far apart things in a pile are.
 const STEPS := {"dinner_plate": 0.022, "shopping_basket": 0.09}
-const OUTSIDE := ["dead_tree", "tree_stump", "garden_boulder", "shop_window", "awning", "shop_sign"]
+const OUTSIDE := ["dead_tree", "tree_stump", "garden_boulder", "shop_window", "awning", "shop_sign",
+	"flower_pot", "dustbin", "garden_gnome", "letterbox", "garden_fence", "garden_bench", "water_butt", "lamp_post",
+	"traffic_cone", "cafe_chair", "fruit_crate", "cafe_table", "parasol", "shopping_trolley", "bottle_bank", "market_stall", "market_lamp"]
 
 ## {model, kind: wall|window|door|floor|roof|doorway|post|cornice, xform, support, width, tall, storey}
 var panels: Array[Dictionary] = []
@@ -108,7 +120,7 @@ var family := {}
 
 func _init(lot: Lot) -> void:
 	var rnd := RandomNumberGenerator.new()
-	rnd.seed = hash([City.SEED, lot.index])
+	rnd.seed = hash([lot.seed, lot.index])
 	mirror = -1.0 if rnd.randf() < 0.5 else 1.0
 	_build(lot, rnd)
 
@@ -118,6 +130,11 @@ func _build(lot: Lot, rnd: RandomNumberGenerator) -> void:
 	_shell()
 	_doorways()
 	_things(lot, rnd, SPOTS)
+
+
+## How far from the middle there's anything of its, each way.
+func reach() -> Vector2:
+	return half
 
 
 func floor_y(storey: int) -> float:
@@ -188,11 +205,13 @@ func _doorways() -> void:
 		_panel("", "doorway", _at(d[0], d[1] * STOREY, d[2], d[3]), d[1])
 
 
+## Puts a lot's things where `spots` has them, leaving out any it doesn't list.
+## A save knows each by its place in `things`, so new kinds go on the end.
 func _things(lot: Lot, rnd: RandomNumberGenerator, spots: Dictionary) -> void:
 	var first := {}
 	for id: String in _order(lot.counts):
-		if id == "shopfront_wall":
-			continue    # ShopPlan puts these up last.
+		if not (spots.has(id) or id in ["room_wall", "interior_door"]):
+			continue
 		first[id] = things.size()
 		var n: int = lot.counts[id]
 		var before := things.size()

@@ -3,12 +3,25 @@ extends Node3D
 ## A district with you in it: puts the houses on their lots, opens the ones
 ## you're near, parks the van, and joins the player to the screens.
 
-const OPEN_AT := 7.0
-const CLOSE_AT := 13.0
-const OPEN_MOST := 2
+const OPEN_AT := 9.0
+const CLOSE_AT := 14.0
+const OPEN_MOST := 3
 const VAN_REACH := 4.2
 const VAN_FOLLOWS := 38.0
 const DOT := "Dot"
+## Where Dot and the crew stand, seen from the van: where, which way they face
+## (degrees), and what they're doing.
+const STAND := [[Vector3(-1.9, 0, 1.4), -100.0, "Idle_FoldArms_Loop"], [Vector3(-2.3, 0, -0.6), -60.0, "Idle_Loop"], [Vector3(-2.9, 0, 0.5), 80.0, "Idle_TalkingPhone_Loop"],
+	[Vector3(-1.8, 0, -2.6), -120.0, "Idle_FoldArms_Loop"], [Vector3(-3.1, 0, -2.2), 40.0, "Idle_Loop"], [Vector3(-0.9, 0, 3.6), -30.0, "Idle_Loop"]]
+## What Dot says when you first get somewhere, and when it's all down.
+const HERE_LINES := ["", "Market Row. The brick at the back holds a shop up; the glass at the front is just for you. There's breaching gear in the van, if you want it.",
+	"Old Town. Four storeys each, and all of it on the ground floor walls. The cars are ours too. Nobody came back for them.",
+	"The Works. The brick's only there for the rain: it's the steel posts that hold the roof. The chimneys want a proper charge.",
+	"Midtown. Twelve concrete columns under every one. Set your charges, step back, and set them off together.",
+	"The Spires. The big ones. It's the piers in the core that matter. Take your time; they've stood empty nine years."]
+const DONE_LINES := ["That's Maple Court. Listen to that. Birds.", "That's the whole Row. You can see the hill from here now.",
+	"Old Town's gone back to being a hill with a road on it. I grew up three doors from that last one.", "The Works. First quiet shift it's ever had.",
+	"Midtown. You can see right across the canal.", "That's the last of it."]
 const WATCHES := ["wood", "glass"]
 
 ## Just the place, with nobody in it, for the title screen.
@@ -23,6 +36,10 @@ var clipboard: Clipboard
 var pause: PauseMenu
 var van: Node3D
 var opening: Opening
+var ending: Ending
+## On the way to another city: what's here isn't to be saved over it.
+var leaving := false
+var people: Array[Person] = []
 var _since := 0.0
 var _survey := false
 var _marks: Array[MeshInstance3D] = []
@@ -48,6 +65,9 @@ func _ready() -> void:
 	van.global_transform = Street.parking_near(place, Vector3(-46, 0, 0))
 	if empty:
 		return
+	_crew()
+	Game.progress.changed.connect(_crew)
+	Game.mopped.connect(_on_mopped)
 	player = Player.new()
 	add_child(player)
 	player.global_position = Vector3(-49, 0.1, -3.2)
@@ -86,7 +106,8 @@ func _exit_tree() -> void:
 		# Anything still in your hands or in the air goes back where it was.
 		for h in houses:
 			h.lot.out.clear()
-		Game.save_game()
+		if not leaving:
+			Game.save_game()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
@@ -97,9 +118,15 @@ func _begin() -> void:
 	hud.visible = true
 	_grab()
 	if Game.progress.first_time("dot_start"):
-		Game.say(DOT, "Start small. Anything left behind is ours to break, except the trees. If it doesn't break, come back stronger.")
-	if place == 1 and Game.progress.first_time("dot_market"):
-		Game.say(DOT, "Market Row. The brick at the back holds a shop up; the glass at the front is just for you. There's breaching gear in the van, if you want it.")
+		if Game.city.number > 0:
+			Game.say(DOT, "Welcome to %s. Same as before: start small, and mind the trees." % Game.city.name())
+		else:
+			Game.say(DOT, "Start small. Anything left behind is ours to break, except the trees. If it doesn't break, come back stronger.")
+	if place > 0 and Game.progress.first_time("dot_market" if place == 1 else "dot_place_%d" % place):
+		Game.say(DOT, HERE_LINES[place])
+	elif Game.sorted > 0.0:
+		Game.say(DOT, "The crew sorted the rubble while you were away. That's %s." % Rules.money(Game.sorted))
+	Game.sorted = 0.0
 
 
 func _grab() -> void:
@@ -110,7 +137,7 @@ func _grab() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if empty or opening:
+	if empty or opening or ending:
 		return
 	if event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
@@ -134,10 +161,25 @@ func at_van() -> bool:
 
 
 func _use() -> void:
-	if at_van():
+	var t := player.target
+	if t and t.has_meta("thing") and (t.get_meta("house") as House).keeping(t.get_meta("thing")):
+		take_keepsake(t.get_meta("house"))
+	elif at_van() and Game.hand_in() > 0:
+		Fx.at.play("buy", player.global_position, -8.0)
+	elif at_van():
 		open_clipboard("tools")
 	elif player.armed():
 		player.reload()
+
+
+## Something a resident wants sent on: into your pocket, and then to the van.
+func take_keepsake(h: House) -> void:
+	var k := h.lot.letter
+	Game.progress.mark(k, "pocket")
+	h.take_letter()
+	player.looked_at.emit(player.target)
+	Fx.at.play("buy", player.global_position, -10.0, 0.8)
+	Game.say(DOT, "%s. Drop it at the van and we'll send it up the hill." % Letters.keepsake(k))
 
 
 ## Packs up and drives to another district you have the permit for.
@@ -162,10 +204,11 @@ func nearest_house(point: Vector3) -> House:
 	return best
 
 
-## From a point to a house's walls, along the ground.
+## From a point to a building's walls, or the edge of its yard, along the ground.
 static func distance_to(h: House, point: Vector3) -> float:
 	var p := h.to_local(point)
-	return Vector2(maxf(0, absf(p.x) - h.lot.get_plan().half.x), maxf(0, absf(p.z) - h.lot.plan.half.y)).length()
+	var out := h.lot.get_plan().reach()
+	return Vector2(maxf(0, absf(p.x) - out.x), maxf(0, absf(p.z) - out.y)).length()
 
 
 func _process(delta: float) -> void:
@@ -196,6 +239,8 @@ func _open_near() -> void:
 	if far and far not in near:
 		near = near.slice(0, OPEN_MOST - 1) + [far]
 	for h in houses:
+		if player.charges.on(h):
+			continue
 		if h.is_open and h not in near and (distance_to(h, at) > CLOSE_AT or near.size() >= OPEN_MOST):
 			h.close()
 	for h: House in near:
@@ -224,7 +269,8 @@ func survey(on: bool) -> void:
 		var p: Dictionary = h.lot.plan.panels[i]
 		var m := MeshInstance3D.new()
 		var box := BoxMesh.new()
-		box.size = Vector3(p.width - 0.12, p.tall - 0.1, 0.26)
+		var mass: bool = p.kind == "mass"
+		box.size = p.size + Vector3(0.06, -0.1, 0.06) if mass else Vector3(p.width - 0.12, p.tall - 0.1, 0.26)
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -233,7 +279,7 @@ func survey(on: bool) -> void:
 		box.material = mat
 		m.mesh = box
 		h.add_child(m)
-		m.transform = p.xform * Transform3D(Basis.IDENTITY, Vector3(0, p.tall / 2.0, -0.1))
+		m.transform = p.xform * Transform3D(Basis.IDENTITY, Vector3(0, p.tall / 2.0, 0.0 if mass else -0.1))
 		_marks.append(m)
 
 
@@ -254,14 +300,64 @@ func _on_warned(h: House, seconds: float) -> void:
 
 func _on_fell(h: House, result: Dictionary) -> void:
 	player.shake(1.0)
+	street.thin_skyline()
 	hud.show_collapse(h, result)
+	for p in people:
+		p.cheer()
 	LGPlaytest.moment("collapse", {"house": h.lot.number})
 	if Game.progress.first_time("dot_fell"):
 		Game.say(DOT, "One down. Three hundred and thirty-three to go. No rush.")
+	elif Game.city.standing() == 0:
+		_all_down()
 	elif Game.city.in_district(place).all(func(l: Lot): return l.down):
-		Game.say(DOT, ["That's Maple Court. Listen to that. Birds.", "That's the whole Row. You can see the hill from here now."][place])
+		Game.say(DOT, DONE_LINES[place])
 	elif Game.permit_open() and Game.progress.first_time("dot_permit_%d" % Game.progress.district):
 		Game.say(DOT, "That's more than half of it. %s is yours when you can pay for the permit. It's on your map." % Catalog.district(Game.progress.district + 1).name)
+
+
+## The last building's down, or you'd like to see it again.
+func end() -> void:
+	if ending or not is_inside_tree():
+		return
+	player.active = false
+	hud.visible = false
+	street.thin_skyline()
+	Game.save_game()
+	ending = Ending.new()
+	ending.site = self
+	add_child(ending)
+
+
+func ending_over() -> void:
+	ending = null
+	player.camera.make_current()
+	_grab()
+
+
+func _all_down() -> void:
+	Game.say(DOT, DONE_LINES[-1])
+	await get_tree().create_timer(8.0, false).timeout
+	end()
+
+
+func _on_mopped(lot: Lot) -> void:
+	street.thin_skyline()
+	if Game.city.standing() == 0:
+		_all_down()
+		return
+	if Game.progress.first_time("dot_mop"):
+		Game.say(DOT, "The crew have started finishing off %s. Half pay for you, no walking." % Catalog.district(lot.district()).name)
+
+
+## Dot's always by the van; the crew turn up as you take them on.
+func _crew() -> void:
+	var want := mini(STAND.size(), 1 + Game.progress.level("crew"))
+	while people.size() < want:
+		var i := people.size()
+		var p := Person.make(DOT if i == 0 else "Crew", i, STAND[i][2])
+		van.add_child(p)
+		p.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(STAND[i][1])), STAND[i][0])
+		people.append(p)
 
 
 func _make_van() -> Node3D:
