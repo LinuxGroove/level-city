@@ -4,6 +4,16 @@ A first person incremental game about taking down a city everyone has already le
 
 The whole of Saltmere can be played from the first glass to the last tower: six districts, 334 buildings, more than a hundred kinds of thing to break and sixteen tools, from your bare hands to a wrecking ball. Then there's another city.
 
+## Install
+
+Level Best is packaged as a snap for amd64 and arm64. It isn't in the Snap Store yet: every pull request builds one, attached to its **Snap** run on GitHub. Unzip it and install it with
+
+```sh
+sudo snap install --dangerous level-best_*.snap
+```
+
+Saves, settings and logs are in `~/snap/level-best/common/.local/share/level-best`.
+
 ## Play it from source
 
 You need [Godot 4.7.2](https://godotengine.org/download).
@@ -44,7 +54,7 @@ When the last building is down there's an ending, and then another city: a new l
 
 ## What isn't in it
 
-Online boards, a practice yard, tune-ups you can see on the tools, and packages for the stores. Nobody has yet played the whole ten hours by hand: the pacing comes from a bot (`tools/balance.py`), and the tests check that everything can be reached and broken and that every kind of building comes down.
+Online boards, a practice yard and tune-ups you can see on the tools. Nobody has yet played the whole ten hours by hand: the pacing comes from a bot (`tools/balance.py`), and the tests check that everything can be reached and broken and that every kind of building comes down.
 
 ## Privacy
 

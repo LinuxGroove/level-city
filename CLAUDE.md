@@ -16,7 +16,7 @@ A first person incremental game in Godot 4.7.2 (GDScript, Forward+, Jolt). It fo
 
 - Things in a save go by their place in a plan's list, so add new things to the end of a district's list in `balance.py`.
 - Nothing respawns. Every change to the city goes in a `Lot`, so it's in the save.
-- The game's name is in `GameConfig.TITLE` and `project.godot` only.
+- The game's name is in `GameConfig.TITLE` and `project.godot`, and in the snap's `snapcraft.yaml` and desktop file.
 - Comfort settings (bob, shake) stay off by default.
 - `SERVER_KEY` stays `defaultkey`.
 - Playable with no server and no network.
@@ -52,3 +52,9 @@ godot --headless --path . --script res://tools/make_anims.gd -- <full path to qu
 The typefaces hold only the letters, digits and marks the game uses; anything else falls back to Godot's own. Add a mark to `MARKS` in `make_font.py`.
 
 A model's materials are picked by name in `Mats`, so a new model needs its material names there.
+
+## The snap
+
+`snap/` is laid out as in the other LinuxGroove games: `snapcraft.yaml` exports the game with the presets in `export_presets.cfg`, `snap/local/level-best` starts it with saves in the snap's common folder, and `snap/gui/` has the desktop file and a copy of `icon.svg`. After changing the icon, copy it there and run `godot --headless --path . -s tools/svg_to_png.gd -- icon.svg icon.png 512`.
+
+`.github/workflows/snap.yml` builds it on pull requests and on pushes to `main`. It publishes only once the snap name is registered, the `STORE_LOGIN` secret is set and the `PUBLISH_SNAP` variable is `true`: pushes to `main` to `edge`, releases to `candidate`. The version comes from `tools/version.sh` (`vYYYY.WW.MINOR` tags); nobody edits it by hand.
