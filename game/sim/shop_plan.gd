@@ -39,6 +39,18 @@ const SPOTS_IN := {
 	"claw_machine": [[6.7, 0, 3.6, 0, 0]],
 	"garden_boulder": [[-3.4, 0, -8.6, 40, 0], [4.5, 0, -8.8, 190, 0]],
 }
+## The pavement in front: a cafe one side of the door, a greengrocer the other.
+const SPOTS_OUT := {
+	"traffic_cone": [[-0.9, 0, 12.4, 0, 0], [0.5, 0, 12.5, 30, 0]],
+	"cafe_table": [[2.6, 0, 8.7, 0, 0], [6.4, 0, 8.7, 0, 0]],
+	"cafe_chair": [[1.5, 0, 8.7, 90, 0], [3.7, 0, 8.8, -90, 0], [5.3, 0, 8.6, 84, 0], [7.5, 0, 8.7, -95, 0]],
+	"parasol": [[2.6, 0, 10.6, 0, 0], [6.4, 0, 10.6, 0, 0]],
+	"fruit_crate": [[-5.0, 0, 7.0, 0, 0], [-5.95, 0, 7.0, 4, 0], [-6.9, 0, 7.0, -3, 0]],
+	"shopping_trolley": [[0.3, 0, 7.0, 80, 0]],
+	"bottle_bank": [[9.0, 0, -4.4, 90, 0]],
+	"market_stall": [[-5.4, 0, 10.4, 0, 0]],
+	"market_lamp": [[-2.6, 0, 12.3, 90, 0]],
+}
 
 var trader := {}
 
@@ -60,6 +72,7 @@ func _build(lot: Lot, rnd: RandomNumberGenerator) -> void:
 	_bricks()
 	_things(lot, rnd, SPOTS_IN)
 	_shopfront(lot.counts.get("shopfront_wall", 0))
+	_things(lot, rnd, SPOTS_OUT)
 	for t in things:
 		match t.id:
 			"shop_sign":

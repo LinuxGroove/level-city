@@ -27,13 +27,25 @@ const FLAT := {
 	"inside_paper": ["e8dfc8", 0.95, 0.0], "inside_circuit": ["3c5c46", 0.7, 0.1], "inside_metal": ["7b8085", 0.5, 0.6],
 	"inside_rock": ["8f8b84", 0.95, 0.0], "paving": ["a39d92", 0.95, 0.0], "yard": ["66686b", 0.95, 0.0],
 	"gun_DarkWood": ["4a3222", 0.6, 0.0], "gun_DarkMetal": ["33363b", 0.4, 0.7], "gun_Metal": ["6d7278", 0.35, 0.8],
+	"gun_Wood": ["6b4a30", 0.6, 0.0], "gun_Green": ["4e5a3c", 0.7, 0.0], "gun_Grey": ["74787c", 0.5, 0.4], "gun_Glass": ["1b2c3a", 0.1, 0.5],
 	"gun_LightMetal": ["9aa0a6", 0.3, 0.85], "gun_Black": ["17181b", 0.55, 0.3], "gun_Black2": ["24262a", 0.6, 0.2],
 	"inside_brick": ["9a5b45", 0.95, 0.0], "rubble": ["a08a78", 0.95, 0.0], "earth": ["6d5a42", 1.0, 0.0],
 	"hivis": ["ffc42e", 0.7, 0.0],
+	"gnome_blue": ["2f6fa8", 0.6, 0.0], "lamp_iron": ["2f3d3a", 0.5, 0.5], "DarkGrey": ["3a3d40", 0.6, 0.2], "Yellow": ["e0a526", 0.6, 0.0],
+	"Stone": ["8a857b", 0.95, 0.0], "carpet": ["7d3f3a", 0.95, 0.0], "MI_Banner": ["b8452f", 0.9, 0.0], "bronze": ["9c6b3a", 0.35, 0.8],
+	"chimney": ["8f4f3c", 0.95, 0.0], "concrete": ["98958d", 0.95, 0.0], "charge": ["c8452f", 0.6, 0.0],
 }
 
 ## The leaves come white, to be coloured here.
 const TINT := {"Leaves_NormalTree": "86a63f", "Leaves_Pine": "56803f"}
+
+## The upper storeys of the big buildings: wall, trim, glass, how much of it is
+## glass across and up, and how metal it looks.
+const FACADES := {
+	"facade_stone": ["cfc3a8", "9d927a", "2a3a47", Vector2(0.5, 0.62), 0.0], "facade_steel": ["8d98a0", "5d666d", "20303d", Vector2(0.78, 0.6), 0.7],
+	"facade_glass": ["3f5566", "2c3b47", "3b6277", Vector2(0.92, 0.84), 0.8], "facade_dark": ["3a3f46", "272b30", "4d6470", Vector2(0.7, 0.8), 0.8],
+	"facade_shed": ["8a5a48", "5e6468", "31424e", Vector2(0.86, 0.7), 0.0],
+}
 
 static var _cache := {}
 
@@ -47,6 +59,8 @@ static func of(name: String) -> Material:
 static func _make(name: String) -> Material:
 	if name.begins_with("MI_Trim_") and name.get_slice("_", 2) in ["Furniture", "Metal", "Cloth", "Props"]:
 		return _orm("Trim_" + name.get_slice("_", 2), name.ends_with("_Vertex"))
+	if FACADES.has(name):
+		return _facade(FACADES[name], 1.5 if name == "facade_shed" else 3.4)
 	if name == "MI_InteriorRoof":
 		return _mottled("plaster")    # The kit's ceilings are bare brick.
 	if ResourceLoader.exists(CITY % name):
@@ -54,7 +68,7 @@ static func _make(name: String) -> Material:
 	if name.begins_with("Bark") or name in ["Leaves", "Leaves_NormalTree", "Leaves_TwistedTree", "Leaves_Pine", "Flowers", "Grass"]:
 		return _plant(name)
 	match name:
-		"MI_Glass", "glass", "colormap", "Glass.002":
+		"MI_Glass", "glass", "colormap", "Glass.002", "Glass", "material-glass":
 			return _glass(Color(0.72, 0.86, 0.9, 0.28) if name != "colormap" else Color(0.82, 0.93, 0.95, 0.42))
 		"MI_FakeInterior":
 			var m := StandardMaterial3D.new()
@@ -66,11 +80,11 @@ static func _make(name: String) -> Material:
 			var m := _flat("carpetWhite")
 			m.albedo_color = Color("f2dcae")
 			return m
-		"Light.002":
+		"Light.002", "Light":
 			var m := _flat("carpetWhite")
 			m.albedo_color = Color("fff3d0")
 			return m
-		"market", "arcade":
+		"market", "arcade", "suburb", "shops", "roads", "industry", "factory":
 			var m := StandardMaterial3D.new()
 			m.albedo_texture = load("res://assets/things/%s.webp" % name)
 			m.roughness = 0.6
@@ -87,12 +101,24 @@ static func _make(name: String) -> Material:
 			m.roughness = 0.45
 			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 			return m
-	if name.begins_with("plaster") or name in ["wood", "woodDark", "carpetWhite", "Grey", "Black", "White", "rubble", "earth", "inside_brick", "Wood", "paving", "yard"]:
+	if name.begins_with("plaster") or name in ["wood", "woodDark", "carpetWhite", "Grey", "Black", "White", "rubble", "earth", "inside_brick", "Wood", "paving", "yard", "chimney", "concrete", "Stone"]:
 		return _mottled(name)
 	if not FLAT.has(name):
 		push_warning("No material called " + name)
 		return _flat("metalMedium")
 	return _flat(name)
+
+
+static func _facade(f: Array, storey: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://game/world/facade.gdshader")
+	m.set_shader_parameter("wall", Color(f[0]))
+	m.set_shader_parameter("trim", Color(f[1]))
+	m.set_shader_parameter("glass", Color(f[2]))
+	m.set_shader_parameter("pane", f[3])
+	m.set_shader_parameter("metal", f[4])
+	m.set_shader_parameter("bay", Vector2(2.0, storey))
+	return m
 
 
 static func _flat(name: String) -> StandardMaterial3D:

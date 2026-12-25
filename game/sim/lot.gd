@@ -50,7 +50,14 @@ func things_left(here := false) -> int:
 
 func get_plan() -> HousePlan:
 	if plan == null:
-		plan = ShopPlan.new(self) if building.id == "corner_shop" else HousePlan.new(self)
+		match building.id:
+			"corner_shop": plan = ShopPlan.new(self)
+			"walk_up": plan = WalkUpPlan.new(self)
+			"factory": plan = FactoryPlan.new(self)
+			"chimney_stack": plan = ChimneyPlan.new(self)
+			"office_block": plan = OfficePlan.new(self)
+			"skyscraper": plan = TowerPlan.new(self)
+			_: plan = HousePlan.new(self)
 	return plan
 
 

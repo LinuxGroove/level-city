@@ -109,6 +109,50 @@ static func merged(parts: Array) -> ArrayMesh:
 	return out
 
 
+## A mass of a big building, stood on its origin: a box, or a round length of
+## chimney if `stack` gives its two radii. UVs are in metres; the top's are -1.
+static func mass(size: Vector3, mat: String, stack := []) -> Mesh:
+	var key := "%s|%s|%s" % [size, mat, stack]
+	if _meshes.has(key):
+		return _meshes[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var round_it: Array[Vector2] = []
+	var sides := 4 if stack.is_empty() else 20
+	for i in sides:
+		var a := TAU * i / sides
+		round_it.append(Vector2(cos(a), sin(a)) if sides > 4 else [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)][i] * 0.5)
+	var low := Vector2(size.x, size.z) if stack.is_empty() else Vector2.ONE * float(stack[0])
+	var high := Vector2(size.x, size.z) if stack.is_empty() else Vector2.ONE * float(stack[1])
+	var u := 0.0
+	for i in sides:
+		var p := round_it[i]
+		var q := round_it[(i + 1) % sides]
+		var a := Vector3(p.x * low.x, 0, p.y * low.y)
+		var b := Vector3(q.x * low.x, 0, q.y * low.y)
+		var c := Vector3(q.x * high.x, size.y, q.y * high.y)
+		var d := Vector3(p.x * high.x, size.y, p.y * high.y)
+		var wide := a.distance_to(b)
+		var n := (d - a).cross(b - a).normalized()
+		if sides == 4:
+			u = 40.0 - wide / 2.0    # So the windows sit evenly either side of the middle.
+		for v: Array in [[a, u, 0.0], [b, u + wide, 0.0], [c, u + wide, size.y], [a, u, 0.0], [c, u + wide, size.y], [d, u, size.y]]:
+			st.set_normal(n)
+			st.set_uv(Vector2(v[1], v[2]))
+			st.add_vertex(v[0])
+		for v: Vector3 in [Vector3(0, size.y, 0), d, c]:
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(-1, -1))
+			st.add_vertex(v)
+		u += wide
+	st.index()
+	st.generate_tangents()
+	var m := st.commit()
+	m.surface_set_material(0, Mats.of(mat))
+	_meshes[key] = m
+	return m
+
+
 static func box_mesh(size: Vector3, mat: String) -> BoxMesh:
 	var m := BoxMesh.new()
 	m.size = size

@@ -121,7 +121,7 @@ func _test_house_plans() -> void:
 			var t: Dictionary = plan.things[i]
 			check(t.on < i, "house %d: %s stands on something placed before it" % [l.number, t.id])
 			var p: Vector3 = t.xform.origin
-			var outside: bool = t.id in ["dead_tree", "tree_stump"]
+			var outside: bool = t.get("outside", false)
 			check(outside or (absf(p.x) < HousePlan.HALF_W and absf(p.z) < HousePlan.HALF_D), "house %d: %s is indoors" % [l.number, t.id])
 		var s := Structure.new(l)
 		a += s.supports.size()
@@ -142,6 +142,24 @@ func _test_shop_plans() -> void:
 		check(n == l.counts, "shop %d holds what it should" % l.number)
 		var s := Structure.new(l)
 		check(s.needed() >= 8 and s.needed() < s.supports.size(), "shop %d stands on enough walls" % l.number)
+
+
+## Everything the catalogue counts has a place in the later districts, on its
+## own lot, and what holds each building up adds up.
+func _test_big_plans() -> void:
+	for d in range(2, 6):
+		for l in Game.city.in_district(d):
+			var plan := l.get_plan() as BigPlan
+			var n := {}
+			var room: float = Street.PLACES[d].pitch / 2.0
+			for i in plan.things.size():
+				var t: Dictionary = plan.things[i]
+				n[t.id] = n.get(t.id, 0) + 1
+				check(t.on < i, "%s %d: %s stands on something placed before it" % [l.building.name, l.number, t.id])
+				check(absf(t.xform.origin.x) < room and absf(t.xform.origin.z) < Street.PLACES[d].setback + 2.1, "%s %d: %s is on its own lot" % [l.building.name, l.number, t.id])
+			check(n == l.counts, "%s %d holds what it should" % [l.building.name, l.number])
+			var s := Structure.new(l)
+			check(s.needed() >= 5 and s.needed() < s.supports.size(), "%s %d stands on enough" % [l.building.name, l.number])
 
 
 ## No two lots of a district overlap, or reach the hoarding.
@@ -182,8 +200,8 @@ func _test_permit() -> void:
 		l.down = true
 	check(Game.permit_open() and Game.buy_permit(), "half of Maple Court opens it")
 	check(is_equal_approx(p.money, 1e6 - 40000.0) and p.district == 1 and p.place == 0, "for $40,000")
-	check(p.on_sale("pistol") and not p.on_sale("angle_grinder"), "and the van gets the guns in")
-	check(not Game.buy_permit(), "there's nothing past it yet")
+	check(p.on_sale("pistol") and p.on_sale("angle_grinder") and not p.on_sale("knuckle_rig"), "and the van gets the guns in")
+	check(not Game.buy_permit(), "and Old Town waits its turn")
 	LGSettings.set_value("play", "guns", false)
 	check(not p.on_sale("pistol") and not p.on_sale("shotgun"), "guns off takes them out of the shop")
 	p.tools["pistol"] = 0
@@ -284,7 +302,7 @@ func _spend_freely(p: Progress) -> void:
 # --- In the world ---------------------------------------------------------------
 
 func _test_everything_has_a_model() -> void:
-	for t: Dictionary in Catalog.things_in(0) + Catalog.things_in(1):
+	for t: Dictionary in Catalog.data().things:
 		if t.id == "room_wall":
 			continue
 		check(Kit.thing(t.id).get_surface_count() > 0, "%s has a model" % t.name)
@@ -350,10 +368,26 @@ func _test_shop_things_can_be_reached() -> void:
 	await _reach(1)
 
 
-func _reach(place: int) -> void:
+func _test_old_town_things_can_be_reached() -> void:
+	await _reach(2)
+
+
+func _test_works_things_can_be_reached() -> void:
+	await _reach(3, [0, 1, 45, 46])
+
+
+func _test_midtown_things_can_be_reached() -> void:
+	await _reach(4)
+
+
+func _test_spires_things_can_be_reached() -> void:
+	await _reach(5, [0, 1])
+
+
+func _reach(place: int, lots := [0, 1, 2, 3]) -> void:
 	var site := await _site(place)
 	site.set_process(false)
-	for n in 4:
+	for n: int in lots:
 		var h := site.houses[n]
 		h.open()
 		await _frames(2)
@@ -363,14 +397,22 @@ func _reach(place: int) -> void:
 			var id: String = h.lot.plan.things[i].id
 			if h.lot.plan.things.any(func(t): return t.on == i and t.id == id):
 				continue    # Under others in a pile: the top one comes first.
-			var mid: Vector3 = body.global_transform * House._middle(id)
+			# Its middle, or a solid part of what you can see through, or a
+			# corner of a slab with something stood on it.
+			var spots := [House._middle(id)]
+			for q: Array in House.HOLLOW.get(id, []):
+				spots.append(q[1])
+			if id == "concrete_floor":
+				spots.append_array([Vector3(1.6, 0, 1.6), Vector3(-1.6, 0, 1.6), Vector3(1.6, 0, -1.6), Vector3(-1.6, 0, -1.6)])
 			var seen := false
-			for a in 16:
-				for up: float in [0.0, 0.5, 1.1]:
-					var from := mid + Vector3(cos(a * TAU / 16), up, sin(a * TAU / 16)).normalized() * 1.7
-					var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, mid, Layers.WORLD | Layers.STRUCTURE | Layers.THINGS))
-					if hit and hit.collider == body:
-						seen = true
+			for spot: Vector3 in spots:
+				var mid: Vector3 = body.global_transform * spot
+				for a in 16:
+					for up: float in [0.0, 0.5, 1.1]:
+						var from := mid + Vector3(cos(a * TAU / 16), up, sin(a * TAU / 16)).normalized() * 1.7
+						var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, mid, Layers.WORLD | Layers.STRUCTURE | Layers.THINGS))
+						if hit and hit.collider == body:
+							seen = true
 			check(seen, "house %d: %s can be hit from somewhere" % [n, id])
 	site.queue_free()
 	await _frames(2)
@@ -402,7 +444,10 @@ func _test_ways_through() -> void:
 			var up: float = HousePlan.window_boxes(p.model).hole[1] + 0.04 if kind == "window" else 0.02
 			check(_clear(site, x * Vector3(0, up, 0.45), x * Vector3(0, up, -0.55)), "house %d: through the %s at %s" % [n, kind, p.xform.origin])
 		var m := h.lot.plan.mirror
-		check(_clear(site, h.global_transform * Vector3(4.0 * m - 0.45 * m, 0.4, -1.4), h.global_transform * Vector3(0.6 * m, 2.95, -1.4)), "house %d: up the stairs" % n)
+		var foot: Vector3 = h.global_transform * Vector3(3.4 * m, 0.02, House.STAIRS_Z)
+		check(_clear(site, h.global_transform * Vector3(3.4 * m, 0.02, 0.8), foot), "house %d: round to the foot of the stairs" % n)
+		check(_clear(site, foot + Vector3(0, 0.25, 0), h.global_transform * Vector3(0.4 * m, 3.3, House.STAIRS_Z)), "house %d: up the stairs" % n)
+		check(House.STAIRS_FOOT < 3.2 and House.STAIRS_Z - House.STAIRS_WIDE / 2.0 > -1.7, "house %d: the stairs stand clear of the walls" % n)
 	site.queue_free()
 	await _frames(2)
 
@@ -440,6 +485,23 @@ func _test_a_shop_comes_down() -> void:
 	check(h.lot.down and not h._far_mesh.visible and not h._far_out.visible, "a shop comes down, awnings and all")
 	site.queue_free()
 	await _frames(2)
+
+
+## Every kind of building in the later districts comes down, and leaves nothing.
+func _test_big_ones_come_down() -> void:
+	for at: Array in [[2, 0], [3, 0], [3, 46], [4, 0], [5, 0]]:
+		var site := await _site(at[0])
+		site.set_process(false)
+		var h := site.houses[at[1]]
+		h.open()
+		await _frames(2)
+		for i: int in h.structure.supports.slice(0, h.structure.needed()):
+			h.take_out(i)
+		check(h.falling, "%s creaks" % h.lot.building.name)
+		await _frames(int(60 * (House.COUNTDOWN + 8.0)))
+		check(h.lot.down and not h._far_mesh.visible, "%s comes down" % h.lot.building.name)
+		site.queue_free()
+		await _frames(2)
 
 
 func _clear(site: Site, from: Vector3, to: Vector3) -> bool:
@@ -606,6 +668,94 @@ func _test_guns() -> void:
 	check(h.lot.gone.has(shelf), "the shotgun takes a shelf")
 	site.queue_free()
 	await _frames(2)
+
+
+## Every later tool in the hands of somebody strong enough, on something it's for.
+func _test_big_tools() -> void:
+	var jobs := [["knuckle_rig", 2, "wardrobe"], ["angle_grinder", 2, "fire_escape"], ["demolition_hammer", 3, "concrete_floor"], ["assault_rifle", 4, "computer"],
+		["long_rifle", 4, "avenue_lamp"], ["excavator", 4, "taxi"], ["wrecking_ball", 5, "limousine"]]
+	for j: Array in jobs:
+		var site := await _site(j[1])
+		var h: House = site.houses.filter(func(b: House): return b.lot.counts.has(j[2]))[0]
+		var p := site.player
+		site.set_process(false)
+		h.open()
+		Game.progress.levels["strength"] = 40
+		Game.progress.tools[j[0]] = 0
+		Game.progress.hold(j[0])
+		var i := _index_of(h, j[2])
+		check(Game.progress.blocked_by(Catalog.thing(j[2])) == "", "%s can break %s" % [j[0], j[2]])
+		var at: Vector3 = h.middle_of(h._things[i])
+		var spots: Array = [at]
+		for q: Array in House.HOLLOW.get(j[2], []):
+			spots.append(h._things[i].global_transform * (q[1] as Vector3))
+		if j[2] == "concrete_floor":
+			spots.append_array([at + Vector3(1.6, 0, 1.6), at + Vector3(-1.6, 0, 1.6), at + Vector3(1.6, 0, -1.6), at + Vector3(-1.6, 0, -1.6)])
+		var far: float = {"excavator": 4.5, "wrecking_ball": 6.5, "long_rifle": 12.0}.get(j[0], 1.9)
+		var seen := false
+		for spot: Vector3 in spots:
+			for a in 16:
+				if not seen:
+					p.global_position = spot + Vector3(cos(a * TAU / 16), 0, sin(a * TAU / 16)) * far
+					p.global_position.y = h.global_position.y + 0.02
+					p.velocity = Vector3.ZERO
+					p._physics_process(0.0)
+					p._eyes = p._eyes_to
+					p._process(0.0)
+					p.face(spot)
+					p._aim()
+					seen = p.target == h._things[i]
+		check(seen, "%s reaches %s" % [j[0], j[2]])
+		p.set_physics_process(false)
+		var hp := h.health(h._things[i]) if h._things.has(i) else 0.0
+		if p.armed():
+			p.shoot()
+		else:
+			p.swing()
+			p._land()
+		check(not h._things.has(i) or h.health(h._things[i]) < hp, "%s hurts %s" % [j[0], j[2]])
+		check(p.machine.visible == (j[0] in Machine.KINDS) and p.hands.visible != p.machine.visible, "%s is what you see" % j[0])
+		for n in 40:
+			p.machine._process(1.0 / 30) if p.machine.visible else p.hands._process(1.0 / 30)
+		site.queue_free()
+		await _frames(2)
+
+
+## An office comes down by charges on its columns, set off from outside.
+func _test_charges() -> void:
+	for kit: Array in [["shaped_charges", 4], ["implosion_plan", 5]]:
+		var site := await _site(kit[1])
+		var h := site.houses[0]
+		var p := site.player
+		h.open()
+		Game.progress.levels["strength"] = 40
+		Game.progress.tools[kit[0]] = 4
+		Game.progress.hold(kit[0])
+		check(p.charges_left() == Player.BAGS[kit[0]], "the bag's full")
+		var goes := 0
+		while not h.falling and goes < 400:
+			goes += 1
+			for i: int in h.structure.supports.filter(func(k: int): return h._panels.has(k)).slice(0, 4):
+				var b: Node3D = h._panels[i]
+				p.target = b
+				p.target_point = b.global_transform * Vector3(0, 1.5, 0.4)
+				p._target_out = b.global_basis.z
+				p._bag[kit[0]] = 5.0
+				p.stick_on()
+			check(p.charges.on(h), "they're on it") if goes == 1 else null
+			p.global_position = h.safe_spot()
+			check(p.charges.set_off(), "and go") if goes == 1 else p.charges.set_off()
+			while p.charges.going:
+				p.charges._physics_process(Charges.GAP)
+				await get_tree().physics_frame
+			if h.structure.falls():
+				break
+		check(h.falling, "%s bring it down (%d goes)" % [kit[0], goes])
+		check(p.charges.placed.is_empty(), "with none left over")
+		await _frames(700)
+		check(h.lot.down, "all the way")
+		site.queue_free()
+		await _frames(2)
 
 
 func _test_a_house_comes_down() -> void:

@@ -19,6 +19,8 @@ import sys
 FUR, FOOD, CAR = "Furniture Kit", "Food Kit", "Car Kit"
 ROADS, IND = "City Kit - Roads", "City Kit - Industrial"
 MKT, ARC, FAC = "Mini Market", "Mini Arcade", "Factory Kit"
+SUB, COM = "City Kit - Suburban", "City Kit - Commercial"
+MADE = "Made for the game"    # built by tools/blender/things.py
 # Quaternius' packs; the kits above are Kenney's.
 CITY, STREET, NATURE, WOODS, PROPS = "City MegaKit", "Street Pack", "Nature MegaKit", "Nature Pack", "Fantasy Props"
 QUATERNIUS = {
@@ -62,6 +64,15 @@ ITEMS = [
     ("Tree stump", WOODS, "TreeStump", "wood", "blunt", 0, 17, 170, 190, 60),
     ("Dead tree", NATURE, "DeadTree_1", "wood", "blunt", 0, 19, 240, 290, 90),
     ("Room wall", CITY, "Brick_InteriorWall_3", "masonry", "blunt", 0, 18, 200, 210, 1_050),
+    # Outside, in the gardens and on the pavement.
+    ("Flower pot", PROPS, "Vase_2", "ceramic", "any", 0, 2, 6, 4, 180),
+    ("Dustbin", FUR, "trashcan", "metal", "any", 0, 4, 10, 9, 120),
+    ("Garden gnome", MADE, "garden_gnome", "ceramic", "any", 0, 3, 4, 20, 60),
+    ("Letterbox", MADE, "letterbox", "metal", "any", 0, 5, 12, 15, 60),
+    ("Garden fence", SUB, "fence", "wood", "any", 0, 7, 20, 22, 480),
+    ("Garden bench", PROPS, "Bench", "wood", "any", 0, 8, 26, 34, 60),
+    ("Water butt", PROPS, "Barrel", "wood", "blunt", 0, 12, 55, 70, 60),
+    ("Lamp post", STREET, "Streetlight_Double", "metal", "pry", 0, 18, 180, 260, 60),
     ("Shopping basket", MKT, "shopping-basket", "metal", "any", 1, 10, 30, 55, 255),
     ("Bread display", MKT, "display-bread", "wood", "blunt", 1, 15, 105, 160, 85),
     ("Awning", CITY, "Prop_Awning_Bakery", "soft", "any", 1, 14, 75, 120, 128),
@@ -76,6 +87,15 @@ ITEMS = [
     ("Claw machine", ARC, "claw-machine", "glass", "blunt", 1, 25, 400, 1_300, 30),
     ("Garden boulder", NATURE, "Rock_Medium_1", "masonry", "blunt", 1, 27, 640, 740, 70),
     ("Shopfront wall", CITY, "Trim_FirstFloor_Wall", "masonry", "blunt", 1, 26, 700, 820, 895),
+    ("Traffic cone", CAR, "cone", "soft", "any", 1, 9, 25, 35, 128),
+    ("Cafe chair", FUR, "chairCushion", "wood", "any", 1, 10, 32, 50, 256),
+    ("Fruit crate", PROPS, "FarmCrate_Apple", "wood", "any", 1, 11, 34, 58, 192),
+    ("Cafe table", FUR, "tableRound", "wood", "any", 1, 11, 40, 60, 128),
+    ("Parasol", COM, "detail-parasol-a", "soft", "any", 1, 12, 48, 90, 128),
+    ("Shopping trolley", MKT, "shopping-cart", "metal", "any", 1, 13, 70, 140, 64),
+    ("Bottle bank", MKT, "bottle-return", "metal", "pry", 1, 18, 210, 300, 32),
+    ("Market stall", PROPS, "Stall_Empty", "wood", "blunt", 1, 18, 250, 380, 64),
+    ("Market lamp", STREET, "Streetlight_Double", "metal", "pry", 1, 22, 420, 560, 64),
     ("Road sign", STREET, "Sign_Stop", "metal", "cut", 2, 26, 460, 980, 140),
     ("Traffic light", STREET, "TrafficLight_2", "metal", "cut", 2, 27, 620, 1_450, 80),
     ("Bollard", CITY, "Prop_Bollard", "metal", "cut", 2, 27, 520, 1_150, 160),
@@ -87,6 +107,9 @@ ITEMS = [
     ("Front steps", CITY, "Stairs_Entrance_Concrete", "concrete", "blunt", 2, 32, 1_800, 2_900, 180),
     ("Brick wall", CITY, "Brick_Plain_3", "masonry", "blunt", 2, 33, 2_100, 2_600, 1_240),
     ("Delivery van", CAR, "delivery", "metal", "cut", 2, 34, 2_900, 7_400, 60),
+    ("Sofa", FUR, "loungeSofa", "soft", "blunt", 2, 26, 420, 900, 144),
+    ("Washing machine", FUR, "washer", "metal", "blunt", 2, 27, 560, 1_250, 144),
+    ("Wardrobe", FUR, "bookcaseClosedDoors", "wood", "blunt", 2, 28, 680, 1_350, 144),
     ("Conveyor", FAC, "conveyor-long", "metal", "cut", 3, 36, 3_600, 6_800, 285),
     ("Control screen", FAC, "screen-wide", "electronics", "any", 3, 37, 1_900, 9_500, 110),
     ("Glass pipe", FAC, "pipe-glass-large", "glass", "breaker", 3, 38, 2_600, 8_600, 265),
@@ -97,18 +120,33 @@ ITEMS = [
     ("Concrete floor", CITY, "Floor_4x4", "concrete", "breaker", 3, 44, 14_000, 17_500, 1_145),
     ("Storage tank", IND, "detail-tank", "steel", "cut", 3, 46, 26_000, 52_000, 55),
     ("Gantry crane", FAC, "crane", "steel", "blast", 3, 49, 60_000, 150_000, 26),
+    ("Packing crate", FAC, "box-large", "wood", "blunt", 3, 35, 3_000, 5_400, 270),
+    ("Giant cog", FAC, "cog-a", "steel", "breaker", 3, 39, 5_200, 12_000, 108),
+    ("Floodlight", STREET, "Streetlight_Double", "metal", "cut", 3, 35, 3_200, 6_000, 54),
     ("Office glazing", CITY, "Metal_FullWindow", "glass", "breaker", 4, 47, 15_000, 44_000, 1_400),
     ("Server screen", FAC, "screen-panel-wide", "electronics", "breaker", 4, 48, 17_000, 68_000, 240),
     ("Stone cornice", CITY, "Cornice_Marble_Center", "masonry", "breaker", 4, 49, 27_000, 58_000, 300),
-    ("Lift door", FAC, "door-wide-closed", "steel", "cut", 4, 51, 48_000, 96_000, 180),
+    ("Lift door", MADE, "lift_door", "steel", "cut", 4, 51, 48_000, 96_000, 180),
     ("Entrance arch", CITY, "Prop_EntranceArch", "masonry", "breaker", 4, 53, 75_000, 185_000, 60),
     ("Air conditioners", CITY, "Prop_ACUnit", "metal", "breaker", 4, 52, 42_000, 110_000, 220),
     ("Lobby column", CITY, "Marble_Column_Large_Center", "masonry", "breaker", 4, 54, 90_000, 125_000, 840),
     ("Fire engine", CAR, "firetruck", "steel", "machine", 4, 57, 170_000, 480_000, 16),
     ("Road bridge span", STREET, "Street_Bridge", "concrete", "blast", 4, 59, 260_000, 560_000, 50),
+    ("Office chair", FUR, "chairDesk", "soft", "any", 4, 43, 9_000, 21_000, 480),
+    ("Office desk", FUR, "desk", "wood", "blunt", 4, 44, 13_000, 30_000, 480),
+    ("Computer", FUR, "computerScreen", "electronics", "any", 4, 44, 8_000, 38_000, 480),
+    ("Coffee machine", FUR, "kitchenCoffeeMachine", "electronics", "any", 4, 45, 10_500, 49_000, 120),
+    ("Taxi", CAR, "taxi", "steel", "cut", 4, 50, 40_000, 88_000, 60),
+    ("Avenue lamp", STREET, "Streetlight_Double", "steel", "cut", 4, 48, 30_000, 64_000, 60),
     ("Curtain wall bay", CITY, "Metal_Panel_Window_4", "glass", "machine", 5, 61, 210_000, 620_000, 1_545),
     ("Steel frame", CITY, "Metal_Column_4", "steel", "machine", 5, 66, 700_000, 1_250_000, 960),
     ("Core wall", CITY, "Concrete_Plain_4", "concrete", "machine", 5, 70, 1_500_000, 2_100_000, 515),
+    ("Limousine", CAR, "suv-luxury", "steel", "machine", 5, 58, 150_000, 500_000, 48),
+    ("Plaza planter", CITY, "Prop_Planter_Single", "concrete", "machine", 5, 59, 180_000, 520_000, 96),
+    ("Plaza lamp", STREET, "Streetlight_Double", "steel", "machine", 5, 60, 160_000, 410_000, 48),
+    ("Boardroom table", FUR, "tableGlass", "glass", "blunt", 5, 60, 170_000, 450_000, 96),
+    ("Server rack", FAC, "machine-fortified", "electronics", "machine", 5, 62, 300_000, 800_000, 192),
+    ("Sculpture", MADE, "sculpture", "metal", "machine", 5, 63, 400_000, 900_000, 48),
 ]
 # Whole buildings: the shell, brought down through its supports. Integrity is
 # the sum of the supports that have to go; value is the collapse bonus.
@@ -116,7 +154,7 @@ BUILDINGS = [
     ("Rowhouse", CITY, "Roof_Slate_Window_1", "masonry", "blunt", 0, 22, 14_000, 5_200, 60),
     ("Corner shop", CITY, "Building_Small_2", "masonry", "blunt", 1, 30, 60_000, 25_500, 64),
     ("Walk-up", CITY, "Building_Small_1", "masonry", "blunt", 2, 37, 220_000, 112_000, 72),
-    ("Factory", CITY, "WornBrick_WindowLarge", "steel", "cut", 3, 42, 900_000, 750_000, 44),
+    ("Factory", CITY, "WornBrick_WindowLarge", "steel", "cut", 3, 42, 320_000, 750_000, 44),
     ("Chimney stack", IND, "chimney-large", "masonry", "blast", 3, 51, 1_300_000, 1_420_000, 10),
     ("Office block", CITY, "Building_Medium_2", "concrete", "blast", 4, 56, 12_000_000, 9_800_000, 60),
     ("Skyscraper", CITY, "Building_Large_1", "concrete", "implosion", 5, 73, 130_000_000, 165_000_000, 24),
@@ -455,7 +493,7 @@ def checks(assets):
         if best < r[6]:
             ok = False
             print("FAIL  %s can't be broken with what its district sells" % r[0])
-        if assets:
+        if assets and r[1] != MADE:
             p = os.path.join(assets, "kenney-assets/3D assets", r[1], "Models")
             files = [os.path.join(p, f, r[2] + ".glb") for f in ("GLB format", "GLTF format")]
             if r[1] in QUATERNIUS:

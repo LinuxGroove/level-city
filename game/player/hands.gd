@@ -8,6 +8,7 @@ extends Node3D
 const PUNCHES := {
 	"bare_hands": [["Punch_Jab", 0.15], ["Punch_Cross", 0.18]],
 	"work_gloves": [["Punch_Jab", 0.15], ["Punch_Cross", 0.18], ["Melee_Hook", 0.27]],
+	"knuckle_rig": [["Punch_Jab", 0.15], ["Punch_Cross", 0.18], ["Melee_Hook", 0.27]],
 }
 const REST := "Punch_Jab"
 ## Where the right shoulder is, seen from the camera, and which way (as the
@@ -23,17 +24,23 @@ const POSES := [
 	[Vector3(0.36, -0.10, -0.46), Vector3(34, 0, -14)],
 	[Vector3(0.12, -0.24, -0.60), Vector3(-74, 0, 10)],
 ]
-## How a gun sits, at the hip and aimed: the same terms, but level.
+## How a gun sits, at the hip and aimed: the same terms, but level. The tools
+## you hold against things go the same way, resting and working.
 const GUN_POSES := {
 	"pistol": [[Vector3(0.17, -0.17, -0.50), Vector3(1, 3, 0)], [Vector3(0.0, -0.092, -0.44), Vector3.ZERO]],
 	"shotgun": [[Vector3(0.16, -0.19, -0.36), Vector3(1, 3, 0)], [Vector3(0.0, -0.105, -0.30), Vector3.ZERO]],
+	"assault_rifle": [[Vector3(0.16, -0.21, -0.40), Vector3(1, 3, 0)], [Vector3(0.0, -0.155, -0.34), Vector3.ZERO]],
+	"long_rifle": [[Vector3(0.17, -0.22, -0.36), Vector3(1, 3, 0)], [Vector3(0.0, -0.135, -0.30), Vector3.ZERO]],
+	"angle_grinder": [[Vector3(0.22, -0.27, -0.44), Vector3(4, 8, 6)], [Vector3(0.07, -0.19, -0.56), Vector3(-4, 6, 4)]],
+	"demolition_hammer": [[Vector3(0.19, -0.33, -0.34), Vector3(-2, 8, 0)], [Vector3(0.12, -0.28, -0.44), Vector3(6, 7, 0)]],
 }
 ## Where the left hand holds a long gun, from the grip and pointing ahead, and
 ## where each gun's muzzle is.
-const FORE_END := {"shotgun": Vector3(0, 0.005, 0.36)}
+const FORE_END := {"shotgun": Vector3(0, 0.005, 0.36), "assault_rifle": Vector3(0, 0.075, 0.33), "long_rifle": Vector3(0, 0.055, 0.34),
+	"angle_grinder": Vector3(0, 0.15, 0.2), "demolition_hammer": Vector3(0, 0.2, 0.33)}
 ## How far round the fore-end that hand is, so the wrist doesn't twist.
 const FORE_TURN := TAU * 2.0 / 3.0
-const MUZZLES := {"pistol": Vector3(0, 0.05, 0.2), "shotgun": Vector3(0, 0.07, 0.68)}
+const MUZZLES := {"pistol": Vector3(0, 0.05, 0.2), "shotgun": Vector3(0, 0.07, 0.68), "assault_rifle": Vector3(0, 0.11, 0.6), "long_rifle": Vector3(0, 0.08, 0.96)}
 ## The punch a wound-up fist throws, how far into it the hand is right back,
 ## and when it lands.
 const HOOK := ["Melee_Hook", 0.04, 0.27]
@@ -51,6 +58,7 @@ var _skeleton: Skeleton3D
 var _mesh: MeshInstance3D
 var _grip: BoneAttachment3D
 var _tool: MeshInstance3D
+var _left: MeshInstance3D        ## The left hand's, for tools that come in pairs.
 var _held := ""
 var _turn := 0
 var _jolt := 0.0
@@ -85,6 +93,12 @@ func _ready() -> void:
 	_tool = MeshInstance3D.new()
 	_tool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_grip.add_child(_tool)
+	var other := BoneAttachment3D.new()
+	_skeleton.add_child(other)
+	other.bone_name = "hand_l"
+	_left = MeshInstance3D.new()
+	_left.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	other.add_child(_left)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 
@@ -100,10 +114,17 @@ func hold(id: String) -> void:
 	_carrying = false
 	_aim = 0.0
 	_reload = 0.0
-	_tool.visible = not PUNCHES.has(id)
+	_tool.visible = id == "knuckle_rig" or not PUNCHES.has(id)
+	_left.visible = id == "knuckle_rig"
 	if PUNCHES.has(id):
 		_show_left(true)
 		_pose(REST, 0.0)
+		if _left.visible:
+			_skeleton.force_update_all_bone_transforms()
+			_tool.mesh = Kit.mesh("res://assets/tools/%s.glb" % id)
+			_left.mesh = _tool.mesh
+			_tool.transform = _fist()
+			_left.transform = _fist("_l")
 		return
 	_tool.mesh = Kit.mesh("res://assets/tools/%s.glb" % id)
 	_pose(GRIP[0], GRIP[1])

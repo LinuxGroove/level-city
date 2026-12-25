@@ -4,9 +4,9 @@ extends RefCounted
 ## (written by tools/export_data.py from the balance script; don't edit it).
 
 ## How many of the districts can be worked in so far.
-const BUILT := 2
+const BUILT := 6
 ## Tools with nothing to do until a later district is built.
-const NOT_YET := ["angle_grinder"]
+const NOT_YET := []
 
 static var _data := {}
 static var _things := {}

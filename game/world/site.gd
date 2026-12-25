@@ -3,12 +3,21 @@ extends Node3D
 ## A district with you in it: puts the houses on their lots, opens the ones
 ## you're near, parks the van, and joins the player to the screens.
 
-const OPEN_AT := 7.0
-const CLOSE_AT := 13.0
-const OPEN_MOST := 2
+const OPEN_AT := 9.0
+const CLOSE_AT := 14.0
+const OPEN_MOST := 3
 const VAN_REACH := 4.2
 const VAN_FOLLOWS := 38.0
 const DOT := "Dot"
+## What Dot says when you first get somewhere, and when it's all down.
+const HERE_LINES := ["", "Market Row. The brick at the back holds a shop up; the glass at the front is just for you. There's breaching gear in the van, if you want it.",
+	"Old Town. Four storeys each, and all of it on the ground floor walls. The cars are ours too. Nobody came back for them.",
+	"The Works. The brick's only there for the rain: it's the steel posts that hold the roof. The chimneys want a proper charge.",
+	"Midtown. Twelve concrete columns under every one. Set your charges, step back, and set them off together.",
+	"The Spires. The big ones. It's the piers in the core that matter. Take your time; they've stood empty nine years."]
+const DONE_LINES := ["That's Maple Court. Listen to that. Birds.", "That's the whole Row. You can see the hill from here now.",
+	"Old Town's gone back to being a hill with a road on it. I grew up three doors from that last one.", "The Works. First quiet shift it's ever had.",
+	"Midtown. You can see right across the canal.", "That's the last of it."]
 const WATCHES := ["wood", "glass"]
 
 ## Just the place, with nobody in it, for the title screen.
@@ -98,8 +107,8 @@ func _begin() -> void:
 	_grab()
 	if Game.progress.first_time("dot_start"):
 		Game.say(DOT, "Start small. Anything left behind is ours to break, except the trees. If it doesn't break, come back stronger.")
-	if place == 1 and Game.progress.first_time("dot_market"):
-		Game.say(DOT, "Market Row. The brick at the back holds a shop up; the glass at the front is just for you. There's breaching gear in the van, if you want it.")
+	if place > 0 and Game.progress.first_time("dot_market" if place == 1 else "dot_place_%d" % place):
+		Game.say(DOT, HERE_LINES[place])
 
 
 func _grab() -> void:
@@ -162,10 +171,11 @@ func nearest_house(point: Vector3) -> House:
 	return best
 
 
-## From a point to a house's walls, along the ground.
+## From a point to a building's walls, or the edge of its yard, along the ground.
 static func distance_to(h: House, point: Vector3) -> float:
 	var p := h.to_local(point)
-	return Vector2(maxf(0, absf(p.x) - h.lot.get_plan().half.x), maxf(0, absf(p.z) - h.lot.plan.half.y)).length()
+	var out := h.lot.get_plan().reach()
+	return Vector2(maxf(0, absf(p.x) - out.x), maxf(0, absf(p.z) - out.y)).length()
 
 
 func _process(delta: float) -> void:
@@ -196,6 +206,8 @@ func _open_near() -> void:
 	if far and far not in near:
 		near = near.slice(0, OPEN_MOST - 1) + [far]
 	for h in houses:
+		if player.charges.on(h):
+			continue
 		if h.is_open and h not in near and (distance_to(h, at) > CLOSE_AT or near.size() >= OPEN_MOST):
 			h.close()
 	for h: House in near:
@@ -224,7 +236,8 @@ func survey(on: bool) -> void:
 		var p: Dictionary = h.lot.plan.panels[i]
 		var m := MeshInstance3D.new()
 		var box := BoxMesh.new()
-		box.size = Vector3(p.width - 0.12, p.tall - 0.1, 0.26)
+		var mass: bool = p.kind == "mass"
+		box.size = p.size + Vector3(0.06, -0.1, 0.06) if mass else Vector3(p.width - 0.12, p.tall - 0.1, 0.26)
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -233,7 +246,7 @@ func survey(on: bool) -> void:
 		box.material = mat
 		m.mesh = box
 		h.add_child(m)
-		m.transform = p.xform * Transform3D(Basis.IDENTITY, Vector3(0, p.tall / 2.0, -0.1))
+		m.transform = p.xform * Transform3D(Basis.IDENTITY, Vector3(0, p.tall / 2.0, 0.0 if mass else -0.1))
 		_marks.append(m)
 
 
@@ -259,7 +272,7 @@ func _on_fell(h: House, result: Dictionary) -> void:
 	if Game.progress.first_time("dot_fell"):
 		Game.say(DOT, "One down. Three hundred and thirty-three to go. No rush.")
 	elif Game.city.in_district(place).all(func(l: Lot): return l.down):
-		Game.say(DOT, ["That's Maple Court. Listen to that. Birds.", "That's the whole Row. You can see the hill from here now."][place])
+		Game.say(DOT, DONE_LINES[place])
 	elif Game.permit_open() and Game.progress.first_time("dot_permit_%d" % Game.progress.district):
 		Game.say(DOT, "That's more than half of it. %s is yours when you can pay for the permit. It's on your map." % Catalog.district(Game.progress.district + 1).name)
 

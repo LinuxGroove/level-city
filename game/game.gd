@@ -11,6 +11,8 @@ const SAVE := "user://save.json"
 const VERSION := 1
 const KEEP := 3
 const AUTOSAVE := 20.0
+## What a building that falls in its own footprint pays on top.
+const TIDY_PAY := 0.25
 
 var city: City
 var progress: Progress
@@ -72,13 +74,14 @@ func bump_chain() -> void:
 func collapsed(lot: Lot) -> Dictionary:
 	var inside := lot.inside_left(true)
 	var buried := lot.things_left(true)
-	var shell := progress.pay(lot.building.value)
+	var tidy := Structure.new(lot).tidy()
+	var shell := progress.pay(lot.building.value * (1.0 + TIDY_PAY if tidy else 1.0))
 	var rest := progress.pay(inside * float(Catalog.data().keep))
 	lot.down = true
 	progress.count_broken(lot.building.id)
 	earned.emit(shell + rest, lot.building)
 	save_game()
-	return {"shell": shell, "buried_pay": rest, "buried": buried, "stripped": lot.gone.size()}
+	return {"shell": shell, "buried_pay": rest, "buried": buried, "stripped": lot.gone.size(), "tidy": tidy}
 
 
 ## The share of a district that has to be down before the next one's permit.
