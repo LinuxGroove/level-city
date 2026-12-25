@@ -259,9 +259,17 @@ func _on_fell(h: House, result: Dictionary) -> void:
 	if Game.progress.first_time("dot_fell"):
 		Game.say(DOT, "One down. Three hundred and thirty-three to go. No rush.")
 	elif Game.city.in_district(place).all(func(l: Lot): return l.down):
-		Game.say(DOT, ["That's Maple Court. Listen to that. Birds.", "That's the whole Row. You can see the hill from here now."][place])
+		Game.say(DOT, district_done_line(place))
 	elif Game.permit_open() and Game.progress.first_time("dot_permit_%d" % Game.progress.district):
 		Game.say(DOT, "That's more than half of it. %s is yours when you can pay for the permit. It's on your map." % Catalog.district(Game.progress.district + 1).name)
+
+
+## What Dot says when a district is wholly down. Districts past the written lines get the general one.
+static func district_done_line(district_index: int) -> String:
+	const LINES := ["That's Maple Court. Listen to that. Birds.", "That's the whole Row. You can see the hill from here now."]
+	if district_index >= 0 and district_index < LINES.size():
+		return LINES[district_index]
+	return "That's the whole district. Listen to that. Quiet."
 
 
 func _make_van() -> Node3D:
