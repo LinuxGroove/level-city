@@ -676,3 +676,16 @@ func _test_screens() -> void:
 		check(title._col.find_children("*", "Button", true, false).size() > 0, "every title page has a way back")
 	title.queue_free()
 	await _frames(2)
+
+
+func _test_import_check() -> void:
+	var c: GDScript = load("res://game/import_check.gd")
+	check(c.missing().is_empty(), "everything is imported")
+	var dir := "user://import_check"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var f := FileAccess.open(dir + "/wall.gltf.import", FileAccess.WRITE)
+	f.store_string("[deps]\n\ndest_files=[\"res://.godot/imported/nothing.scn\"]\n")
+	f.close()
+	check(c.missing(dir) == PackedStringArray([dir + "/wall.gltf"]), "a model with no imported copy is found")
+	DirAccess.remove_absolute(dir + "/wall.gltf.import")
+	DirAccess.remove_absolute(dir)

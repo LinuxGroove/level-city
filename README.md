@@ -9,9 +9,11 @@ This is an early build. The first two of six districts can be played from start 
 You need [Godot 4.7.2](https://godotengine.org/download).
 
 ```sh
-godot --path . --import   # the first time
+godot --headless --path . --import   # the first time, and after pulling changes
 godot --path .
 ```
+
+If houses are missing their outsides, the import didn't finish: run the first line again.
 
 | | Keyboard and mouse | Controller |
 |---|---|---|

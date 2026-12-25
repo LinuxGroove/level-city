@@ -8,8 +8,15 @@ extends Node
 ##   --playtest           record a play test (see LGPlaytest)
 ##   --set=section/key=value   any setting, for one run
 
+const ImportCheck := preload("res://game/import_check.gd")
+
 
 func _ready() -> void:
+	var missing := ImportCheck.missing()
+	if not missing.is_empty():
+		printerr(ImportCheck.message(missing), "\n\nThe first missing: ", missing[0])
+		add_child(ImportCheck.screen(missing))
+		return
 	LGSettings.register_defaults(GameConfig.SETTING_DEFAULTS)
 	LGLaunchPing.send(GameConfig.GAME_ID)
 	LGPlaytest.setup(GameConfig.GAME_ID, GameConfig.PLAYTEST)
