@@ -163,7 +163,7 @@ static func _commas(n: int) -> String:
 func _credits() -> void:
 	_text.visible = false
 	_plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_plate.color = Color(SiteTheme.NAVY, 0.72)
+	_plate.color = Color(SiteTheme.NAVY, 0.9)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	for l: Array in lines():

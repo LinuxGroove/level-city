@@ -672,6 +672,30 @@ func _test_guns() -> void:
 	await _frames(2)
 
 
+## A thing that goes while you look at it takes its name off the screen.
+func _test_the_tag_goes_with_the_thing() -> void:
+	var site := await _site()
+	var p := site.player
+	p.set_physics_process(false)
+	var seen := []
+	p.looked_at.connect(func(b: Node3D): seen.append(b != null))
+	var b := StaticBody3D.new()
+	b.collision_layer = Layers.WORLD
+	b.set_meta("protected", true)
+	Kit.box_shape(b, Vector3.ONE, Vector3.ZERO)
+	site.add_child(b)
+	p.global_position = Vector3(0, 300, 0)
+	b.global_position = p.camera.global_position - p.camera.global_basis.z * 1.2
+	await _frames(3)
+	p._aim()
+	b.free()
+	await _frames(2)
+	p._aim()
+	check(seen == [true, false], "looked at, then not")
+	site.queue_free()
+	await _frames(2)
+
+
 func _test_the_scope() -> void:
 	var site := await _site(2)
 	_equip()
@@ -688,6 +712,8 @@ func _test_the_scope() -> void:
 	p.hands.aiming = false
 	await _frames(30)
 	check(p.hands.visible and not site.hud._scope.visible, "then back")
+	site.queue_free()
+	await _frames(2)
 
 
 ## Every later tool in the hands of somebody strong enough, on something it's for.

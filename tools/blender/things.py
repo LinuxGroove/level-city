@@ -296,6 +296,18 @@ def panel(row, args):
     print("PANEL %-18s %d m wide, %d pieces" % (name, wide, n))
 
 
+STEEL = ("factory", "industry")    # Palettes whose lavender metal wants to look like metal.
+
+
+def steel(im):
+    """The muted purples as greys; the bright colours stay as they are."""
+    h, s, v = im.convert("HSV").split()
+    muted = [40 if 150 <= a <= 200 and b < 150 else 100 for a, b in zip(h.getdata(), s.getdata())]
+    s.putdata([b * k // 100 for b, k in zip(s.getdata(), muted)])
+    from PIL import Image
+    return Image.merge("HSV", (h, s, v)).convert("RGB")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--quaternius", required=True)
@@ -311,7 +323,10 @@ def main():
             continue    # The van has it already, in assets/street/.
         from PIL import Image
         src = os.path.join(os.path.dirname(kit % "x").replace("K/", args.kenney + "/", 1), "Textures", "colormap.png")
-        Image.open(src).convert("RGB").save(os.path.join(c.ROOT, "assets/things", palette + ".webp"), lossless=True)
+        im = Image.open(src).convert("RGB")
+        if palette in STEEL:
+            im = steel(im)
+        im.save(os.path.join(c.ROOT, "assets/things", palette + ".webp"), lossless=True)
     for row in PANELS:
         if not args.only or row[0] in args.only:
             panel(row, args)

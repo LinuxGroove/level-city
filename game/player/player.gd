@@ -42,6 +42,7 @@ var machine: Machine
 ## Off while a menu is up or during the opening.
 var active := true
 var target: Node3D
+var _target_id := 0
 var target_point := Vector3.ZERO
 var _target_out := Vector3.UP      ## Which way what you'd hit faces.
 var _ray: RayCast3D
@@ -321,7 +322,10 @@ func _aim() -> void:
 				found = b
 				target_point = mid
 				_target_out = (eye - mid).normalized()
-	if found != target:
+	# Something freed counts as equal to nothing, so ask which it was.
+	var id := found.get_instance_id() if found else 0
+	if id != _target_id:
+		_target_id = id
 		target = found
 		looked_at.emit(target)
 
