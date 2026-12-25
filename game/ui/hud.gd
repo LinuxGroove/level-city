@@ -42,7 +42,9 @@ var _card_col: VBoxContainer
 var _survey_tag: Label
 var _survey_plate: PanelContainer
 var _shown_money := 0.0
-var _target: Node3D
+var _target: Node3D:
+	get:
+		return _target if is_instance_valid(_target) else null
 var _bounce_for := 0.0
 var _dot_for := 0.0
 var _rack_key := ""
@@ -227,7 +229,7 @@ func _refresh() -> void:
 		_rack_key = key
 		_rack()
 	refresh_hands()
-	if _target and is_instance_valid(_target):
+	if _target:
 		_tag_text()
 
 
@@ -281,7 +283,7 @@ func _process(delta: float) -> void:
 		_scope.visible = site.player.scoped()
 		_wind_bar.visible = site.player.wound > Player.HARDLY
 		_wind_bar.value = site.player.wound
-	if _target and not is_instance_valid(_target):
+	if _tag.visible and _target == null:    # It went while you were looking at it.
 		show_target(null)
 	_since += delta
 	if _since > 0.5:
@@ -318,12 +320,12 @@ func _hints() -> void:
 
 
 func _wanted() -> bool:
-	return _target != null and is_instance_valid(_target) and _target.has_meta("thing") and (_target.get_meta("house") as House).keeping(_target.get_meta("thing"))
+	return _target != null and _target.has_meta("thing") and (_target.get_meta("house") as House).keeping(_target.get_meta("thing"))
 
 
 ## Whether what you're looking at would give to a heavy swing and nothing less.
 func _needs_heavy() -> bool:
-	if _target == null or not is_instance_valid(_target) or not _target.has_meta("house") or site.player.armed() \
+	if _target == null or not _target.has_meta("house") or site.player.armed() \
 			or Player.STEADY.has(Game.progress.held) or Player.BAGS.has(Game.progress.held):
 		return false
 	var h: House = _target.get_meta("house")

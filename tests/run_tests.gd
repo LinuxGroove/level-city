@@ -696,6 +696,33 @@ func _test_the_tag_goes_with_the_thing() -> void:
 	await _frames(2)
 
 
+## Everything that asks what you're looking at, just after it has gone.
+func _test_using_what_has_gone() -> void:
+	var site := await _site()
+	var p := site.player
+	p.set_physics_process(false)
+	var h := site.houses[0]
+	h.open()
+	Game.progress.levels["strength"] = 40
+	var i := h._things.keys().filter(func(n: int): return Carry.can_take(h._things[n]))[0] as int
+	p.target = h._things[i]
+	site.hud.show_target(p.target)
+	check(Carry.can_take(p.target) and site.hud._tag.visible, "something to pick up")
+	h._things[i].free()
+	h._things.erase(i)
+	check(p.target == null, "then there isn't")
+	var asked := [0]
+	p.use_pressed.connect(func(): asked[0] += 1)
+	p.use()
+	check(asked[0] == 1 and not p.carry.full(), "the use button goes on to the next thing it could mean")
+	site.hud._hints()
+	site.hud._process(0.0)
+	check(not site.hud._tag.visible, "and its name's gone")
+	check(not p.camera.is_physics_interpolated(), "your view turns between ticks")
+	site.queue_free()
+	await _frames(2)
+
+
 func _test_the_scope() -> void:
 	var site := await _site(2)
 	_equip()

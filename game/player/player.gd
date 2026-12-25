@@ -41,7 +41,10 @@ var charges: Charges
 var machine: Machine
 ## Off while a menu is up or during the opening.
 var active := true
-var target: Node3D
+## What you'd hit, or nothing once it has gone, even before the next look.
+var target: Node3D:
+	get:
+		return target if is_instance_valid(target) else null
 var _target_id := 0
 var target_point := Vector3.ZERO
 var _target_out := Vector3.UP      ## Which way what you'd hit faces.
@@ -79,6 +82,8 @@ func _ready() -> void:
 	add_child(c)
 	camera = Camera3D.new()
 	camera.position.y = EYES
+	# You turn your head between physics ticks. It still rides on your body, which is smoothed.
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	camera.near = 0.04
 	camera.far = 1600.0
 	add_child(camera)
@@ -420,7 +425,7 @@ func swing() -> void:
 
 func _land() -> void:
 	_aim()
-	if target == null or not is_instance_valid(target):
+	if target == null:
 		return
 	var from := camera.global_position
 	if target.has_meta("protected"):
@@ -444,7 +449,7 @@ func _land() -> void:
 	for b: Node3D in also:
 		if is_instance_valid(b) and not b.is_queued_for_deletion():
 			_deal(house, b, b.global_position, from)
-	looked_at.emit(target if is_instance_valid(target) and not target.is_queued_for_deletion() else null)
+	looked_at.emit(target if target and not target.is_queued_for_deletion() else null)
 
 
 func _deal(house: House, body: Node3D, at: Vector3, from: Vector3) -> void:
