@@ -6,6 +6,8 @@ extends RefCounted
 var index := 0              ## In the whole city.
 var number := 0             ## In its district.
 var building := {}          ## The catalogue row of the shell.
+var seed := City.SEED       ## Which city it's in: decides where everything goes.
+var props := 1.0            ## The share of the usual walls that has to go: see Session.ease_props.
 var counts := {}            ## Thing id: how many it started with.
 var gone := {}              ## HousePlan thing index: true.
 var walls_gone := {}        ## HousePlan panel index: true.

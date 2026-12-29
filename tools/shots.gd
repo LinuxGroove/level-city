@@ -463,3 +463,57 @@ func shot_tuned() -> void:
 	Game.progress.tools["work_gloves"] = 2
 	Game.progress_changed.emit()
 	await _stand(Vector3(3, 0.1, 16.5), Vector3(0, 2.6, 5), 20)
+
+
+# --- Awards, reputation and surges ----------------------------------------------
+
+func _travelled() -> void:
+	await _progressed(1, 44, 3)
+	var c := Game.session.career
+	c.stats = {"things": 4307.0, "buildings": 104.0, "clean": 38.0, "full_chains": 21.0, "surges": 9.0, "jobs": 4.0, "earned": 41_200_000.0, "tools": 5.0, "kinds": 34.0, "districts": 1.0, "cities": 1.0}
+	c.city = 2
+	c.points = 7
+	c.perks = {"own_gloves": 1, "old_muscle": 2, "good_name": 2, "old_hands": 1}
+	Game.progress.money = 48_213_000.0
+	Game.session.check_awards()
+
+
+func shot_name() -> void:
+	await _travelled()
+	site.open_clipboard("name")
+	await _frames(4)
+
+
+func shot_name_more() -> void:
+	await shot_name()
+	site.clipboard._scroll.scroll_vertical = 330
+
+
+func shot_awards() -> void:
+	await _travelled()
+	site.open_clipboard("awards")
+	await _frames(4)
+
+
+func shot_sign() -> void:
+	await _travelled()
+	site.open_clipboard("sign")
+	await _frames(4)
+
+
+func shot_me_scientific() -> void:
+	await _travelled()
+	Num.style = Num.SCIENTIFIC
+	site.open_clipboard("me")
+	await _frames(4)
+
+
+func shot_surge() -> void:
+	Num.style = Num.SHORT
+	_kit(["work_gloves", "axe", "pickaxe", "sledgehammer"], "sledgehammer", 14, 4182)
+	await _stand(Vector3(3, 0.1, 16.5), Vector3(0, 2.0, 5), 10)
+	Game.session.surge.offer({"id": "material", "material": "ceramic", "count": 8, "seconds": 75.0})
+	Game.session.surge.job.done = 3
+	Game.session.surge.begin(20.0)
+	Game.awarded.emit(Catalog.awards()[1])
+	await _frames(6)

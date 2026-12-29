@@ -6,7 +6,7 @@ extends RefCounted
 ## To change the format: raise VERSION, add a step to _migrate, and leave the
 ## older steps alone.
 
-const VERSION := 2
+const VERSION := 3
 const GAME := "level-best"
 const CODE := "LEVELBEST"
 ## More than any real save, so a hostile string can't fill the memory.
@@ -47,7 +47,27 @@ static func _migrate(d: Dictionary, from: int) -> Dictionary:
 	if from < 2:
 		# Version 1 dated gardens by the time played, and didn't say when it was saved.
 		d["clock"] = dictionary(d, "progress").get("played", 0.0)
+	if from < 3:
+		_to_three(d)
 	return d
+
+
+## Version 3 split three steep upgrades into twice as many gentler levels, and
+## began to count a career. What had been done already counts towards it.
+static func _to_three(d: Dictionary) -> void:
+	var p := dictionary(d, "progress")
+	var levels := dictionary(p, "levels")
+	for id: String in ["swing_speed", "footwork", "good_eye"]:
+		if levels.has(id):
+			levels[id] = number(levels, id, 0, 0, 1e6) * 2.0
+	var stats := {"things": 0.0, "buildings": 0.0, "earned": number(p, "earned", 0.0, 0.0, Progress.MOST),
+		"full_chains": 1.0 if number(p, "best_chain", 1.0, 1.0, 2.0) >= 2.0 else 0.0}
+	var broken := dictionary(p, "broken")
+	for id: Variant in broken:
+		var row := Catalog.thing(str(id))
+		if not row.is_empty():
+			stats["buildings" if row.building else "things"] += number(broken, id, 0.0, 0.0, 1e9)
+	d["career"] = {"stats": stats}
 
 
 ## The save as one line to copy: a mark, a checksum and the packed text. The

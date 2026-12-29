@@ -72,6 +72,7 @@ func _ready() -> void:
 	player.use_pressed.connect(_use)
 	Game.said.connect(hud.say)
 	Game.warned.connect(_on_warned)
+	Game.job_offered.connect(_on_job)
 	LGFocusPause.watch(self, pause.open)
 	LGPlaytest.follow(player)
 	Game.playing = true
@@ -104,6 +105,8 @@ func _begin() -> void:
 	_grab()
 	if Game.progress.first_time("dot_start"):
 		Game.say(DOT, "Start small. Anything left behind is ours to break, except the trees. If it doesn't break, come back stronger.")
+	if Game.session.career.city > 1 and Game.progress.first_time("dot_city"):
+		Game.say(DOT, "%s. Same trouble underneath, tougher brick on top. They've heard of you here: see what your name gets you, on the clipboard." % Career.city_name(Game.session.career.city))
 	if place == 1 and Game.progress.first_time("dot_market"):
 		Game.say(DOT, "Market Row. The brick at the back holds a shop up; the glass at the front is just for you. There's breaching gear in the van, if you want it.")
 
@@ -168,6 +171,14 @@ func travel(to: int) -> void:
 		return
 	Game.save_game()
 	LGScenes.change_scene("res://game/world/site.tscn")
+
+
+## Leaves for the next city, with everything still in this one's hands put down.
+func sign_contract() -> void:
+	player.carry.put_down()
+	if Game.sign_contract() > 0:
+		LGPlaytest.event("signed", {"city": Game.session.career.city})
+		LGScenes.change_scene("res://game/world/site.tscn")
 
 
 ## The nearest house still up, or null.
@@ -282,8 +293,16 @@ func _on_fell(h: House, result: Dictionary) -> void:
 		Game.say(DOT, "One down. Three hundred and thirty-three to go. No rush.")
 	elif Game.city.in_district(place).all(func(l: Lot): return l.down):
 		Game.say(DOT, ["That's Maple Court. Listen to that. Birds.", "That's the whole Row. You can see the hill from here now."][place])
+	elif Game.session.can_sign() and Game.progress.first_time("dot_sign"):
+		Game.say(DOT, "There's another city down the coast with the same trouble. Stay and finish, or sign for it now: it's on your clipboard, under Reputation.")
 	elif Game.session.permit_open() and Game.progress.first_time("dot_permit_%d" % Game.progress.district):
 		Game.say(DOT, "That's more than half of it. %s is yours when you can pay for the permit. It's on your map." % Catalog.district(Game.progress.district + 1).name)
+
+
+func _on_job(_job: Dictionary) -> void:
+	Fx.at.play("buy", player.global_position, -10.0, 0.8)
+	if Game.progress.first_time("dot_job"):
+		Game.say(DOT, "Rush job for you, up on the left. Do it in time and there's a bonus in it.")
 
 
 func _make_van() -> Node3D:

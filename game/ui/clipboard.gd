@@ -1,13 +1,14 @@
 class_name Clipboard
 extends CanvasLayer
-## Your clipboard: upgrades for you, the tools, and a map of the lots. The
+## Your clipboard: upgrades for you, the tools, your awards, your
+## reputation, and a map of the lots. The
 ## game carries on behind it, since nothing out there can hurt you. Tools are
 ## only sold at the van.
 
 signal closed
 
-const PAGES := [["me", "Me"], ["tools", "Tools"], ["map", "Map"]]
-const WIDTH := 760
+const PAGES := [["me", "Me"], ["tools", "Tools"], ["awards", "Awards"], ["name", "Reputation"], ["map", "Map"]]
+const WIDTH := 860
 
 var site: Site
 var page := "me"
@@ -48,7 +49,7 @@ func _ready() -> void:
 	_scroll.add_child(_list)
 	col.add_child(LGUi.button("Back to work", close, WIDTH))
 	LGScreenFit.center(_panel)
-	Game.progress_changed.connect(func(): if visible: _money.text = Rules.money(Game.progress.money))
+	Game.progress_changed.connect(func(): if visible: _money.text = Num.money(Game.progress.money))
 
 
 func open(which: String) -> void:
@@ -77,13 +78,13 @@ func _input(event: InputEvent) -> void:
 
 ## `focus` is the button to land on again after buying something.
 func _build(focus := "") -> void:
-	_money.text = Rules.money(Game.progress.money)
+	_money.text = Num.money(Game.progress.money)
 	for box: Node in [_tabs, _list]:
 		for c in box.get_children():
 			box.remove_child(c)
 			c.queue_free()
 	for p: Array in PAGES:
-		var b := LGUi.button(p[1], open.bind(p[0]), 130)
+		var b := LGUi.button(p[1], open.bind(p[0]), 132)
 		if p[0] == page:
 			b.add_theme_stylebox_override("normal", SiteTheme.box(SiteTheme.YELLOW, 12, 20))
 			b.add_theme_color_override("font_color", SiteTheme.NAVY)
@@ -93,15 +94,21 @@ func _build(focus := "") -> void:
 			_me()
 		"tools":
 			_tools()
+		"awards":
+			_awards()
+		"name":
+			_name()
 		"map":
 			_map()
+		"sign":
+			_sign()
 	for b: Node in _list.find_children("*", "Button", true, false):
 		if b.name == focus and not b.disabled:
 			(func(): if is_instance_valid(b) and b.is_inside_tree(): b.grab_focus()).call_deferred()
 			return
 	var first := LGUi.first_focusable(_list)
 	if first == null:
-		first = _tabs.get_child(PAGES.map(func(p: Array) -> String: return p[0]).find(page))
+		first = _tabs.get_child(maxi(0, PAGES.map(func(p: Array) -> String: return p[0]).find(page)))
 	(func(): if is_instance_valid(first) and first.is_inside_tree(): first.grab_focus()).call_deferred()
 
 
@@ -127,14 +134,19 @@ func _row(id: String, title: String, text: String, button: String, able: bool, a
 func _me() -> void:
 	var p := Game.progress
 	for u: Dictionary in Catalog.upgrades():
-		if u.id == "crew" and p.district < 1:
-			continue    # The crew turn up with Market Row.
+		if not p.upgrade_open(u.id):
+			continue    # The crew and the depot turn up with Market Row.
 		var text: String = str(u.text).left(1).to_upper() + str(u.text).substr(1)
+		var every := int(u.every)
+		@warning_ignore("integer_division")
+		var next := (p.level(u.id) / every + 1) * every
+		if next <= int(u.levels):
+			text += "\nAt level %d: %s" % [next, u.mark_text]
 		if p.maxed(u.id):
 			_row(u.id, "%s  %d" % [u.name, p.level(u.id)], text, "Done", false, func(): pass)
 		else:
 			var price := p.upgrade_price(u.id)
-			_row(u.id, "%s  %d" % [u.name, p.level(u.id)], text, Rules.price(price), p.money >= price, _buy.bind(u.id, p.buy_upgrade.bind(u.id)))
+			_row(u.id, "%s  %d" % [u.name, p.level(u.id)], text, Num.price(price), p.money >= price, _buy.bind(u.id, p.buy_upgrade.bind(u.id)))
 
 
 func _tools() -> void:
@@ -146,13 +158,13 @@ func _tools() -> void:
 		if int(t.district) > p.district or t.id in Catalog.NOT_YET or not p.usable(t):
 			continue
 		var kinds: Array = t.classes.filter(func(c): return c != "any")
-		var text := "Force %d,  damage %s,  %s swings a second%s" % [int(t.force), str(t.damage), str(t.speed), "" if kinds.is_empty() else ",  " + " and ".join(kinds)]
+		var text := "Force %d,  damage %s,  %s swings a second%s" % [int(t.force), Num.plain(t.damage), Num.plain(t.speed), "" if kinds.is_empty() else ",  " + " and ".join(kinds)]
 		if not p.tools.has(t.id):
-			_row(t.id, t.name, text, Rules.price(t.price), here and p.money >= t.price, _buy.bind(t.id, p.buy_tool.bind(t.id)))
+			_row(t.id, t.name, text, Num.price(p.tool_price(t.id)), here and p.money >= p.tool_price(t.id), _buy.bind(t.id, p.buy_tool.bind(t.id)))
 		elif p.can_tune(t.id):
 			var fitted := int(p.tools[t.id])
-			var price := Rules.tune_price(t, fitted)
-			_row(t.id, "%s  +%d" % [t.name, fitted] if fitted else t.name, "Tune-up %d: 18%% more damage" % (fitted + 1), Rules.price(price),
+			var price := p.tune_price(t.id)
+			_row(t.id, "%s  +%d" % [t.name, fitted] if fitted else t.name, "Tune-up %d: 18%% more damage" % (fitted + 1), Num.price(price),
 				here and p.money >= price, _buy.bind(t.id, p.buy_tune_up.bind(t.id)))
 		else:
 			_row(t.id, t.name, text, "Yours", false, func(): pass)
@@ -171,6 +183,81 @@ func _above() -> void:
 	site.look_from_above()
 
 
+func _awards() -> void:
+	var c := Game.session.career
+	_list.add_child(SiteTheme.label("%d of %d. Each one is yours for good, in every city." % [c.awards.size(), Catalog.awards().size()], 17, SiteTheme.YELLOW, false))
+	for a: Dictionary in Catalog.awards():
+		var got := c.awards.has(a.id)
+		var plate := PanelContainer.new()
+		plate.focus_mode = Control.FOCUS_ALL    # So a controller can scroll the list.
+		plate.add_theme_stylebox_override("panel", SiteTheme.box(Color("33405f") if got else Color("262d43"), 10, 16))
+		var row := HBoxContainer.new()
+		plate.add_child(row)
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_theme_constant_override("separation", 0)
+		row.add_child(col)
+		col.add_child(SiteTheme.label(a.name, 18, SiteTheme.YELLOW if got else SiteTheme.TEXT))
+		col.add_child(SiteTheme.label(a.text, 17, SiteTheme.DIM, false))
+		var side := VBoxContainer.new()
+		side.custom_minimum_size.x = 270
+		side.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(side)
+		side.add_child(SiteTheme.label(Boosts.words(a.gives), 17, SiteTheme.GREEN if got else SiteTheme.DIM, false))
+		if not got:
+			var bar := SiteTheme.bar(260, 7)
+			bar.value = c.stat(a.stat) / float(a.at)
+			side.add_child(bar)
+			side.add_child(SiteTheme.label("%s of %s" % [Num.count(c.stat(a.stat)), Num.count(a.at)], 14, SiteTheme.DIM, false))
+		_list.add_child(plate)
+
+
+func _name() -> void:
+	var c := Game.session.career
+	var text := "You have %d reputation to spend. What it buys is yours in every city." % c.points
+	if c.city == 1 and c.points == 0:
+		text = "Your name goes with you when you sign for another city. Leave one behind and it pays reputation, to spend here for good."
+	var l := SiteTheme.label(text, 17, SiteTheme.YELLOW, false)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = WIDTH - 20
+	_list.add_child(l)
+	_next_city()
+	var tree := PerkTree.make(WIDTH - 20)
+	tree.bought.connect(func(id: String): _buy(id, Game.session.buy_perk.bind(id)))
+	_list.add_child(tree)
+
+
+## Leaving for another city, once that's possible.
+func _next_city() -> void:
+	var s := Game.session
+	var next := Career.city_name(s.career.city + 1)
+	if s.can_sign():
+		_row("sign", "Sign for " + next, "Leaving now is worth %d reputation" % s.points_now(), "Look it over", true, open.bind("sign"))
+	else:
+		_row("sign", "Sign for another city", "When half of %s is down" % Catalog.district(Catalog.BUILT - 1).name, "Not yet", false, func(): pass)
+
+
+func _sign() -> void:
+	var s := Game.session
+	if not s.can_sign():
+		open("name")
+		return
+	var now := s.points_now()
+	var most := s.career.points_for(range(Catalog.BUILT).map(func(_d: int) -> float: return 1.0))
+	_list.add_child(SiteTheme.label("Sign for " + Career.city_name(s.career.city + 1), 26, SiteTheme.YELLOW))
+	for line: String in [
+			"You get %d reputation." % now + (" With all of this city down it would be %d." % most if most > now else ""),
+			"You leave behind your money, upgrades and tools, and whatever's still standing here.",
+			"You keep your reputation, perks and awards.",
+			"The next city is whole. It pays and charges %s times as much, and its walls are a little tougher." % Num.plain(Catalog.data().city.money)]:
+		var l := SiteTheme.label(line, 19, SiteTheme.TEXT, false)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = WIDTH - 20
+		_list.add_child(l)
+	_list.add_child(LGUi.button("Not yet", open.bind("name"), WIDTH - 20))
+	_list.add_child(LGUi.button("Sign, and leave this city", site.sign_contract, WIDTH - 20))
+
+
 func _map() -> void:
 	var m := LotMap.new()
 	m.site = site
@@ -185,5 +272,6 @@ func _map() -> void:
 			_row(place.id, place.name, done, "You're here" if d == p.place else "Drive there", d != p.place, func(): site.travel(d))
 		elif d == p.district + 1:
 			var open := Game.session.permit_open()
-			_row(place.id, place.name, "The next district" if open else "Bring half of %s down first" % Catalog.district(p.district).name,
-				Rules.price(place.permit), open and p.money >= float(place.permit), _buy.bind(place.id, Game.session.buy_permit))
+			_row(place.id, place.name, "The next district" if open else "Bring %d%% of %s down first" % [roundi(float(p.boosts().clearance) * 100.0), Catalog.district(p.district).name],
+				Num.price(p.permit_price(d)), open and p.money >= p.permit_price(d), _buy.bind(place.id, Game.session.buy_permit))
+	_next_city()

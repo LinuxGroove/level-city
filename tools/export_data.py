@@ -2,7 +2,7 @@
 """Writes the game's data files from the balance script, so the numbers the
 bot was tuned on are the numbers the game uses:
 
-    python3 tools/export_data.py            data/catalog.json, data/rules_cases.json
+    python3 tools/export_data.py            data/catalog.json and the worked answers
     python3 tools/export_data.py --panels ../quaternius-assets    data/panels.json too
 
 rules_cases.json holds worked answers for tests/ to check the GDScript rules
@@ -41,11 +41,37 @@ def catalog():
         "buildings": [thing(r, True) for r in b.BUILDINGS],
         "tools": [{"id": slug(t[0]), "name": t[0], "price": t[1], "classes": sorted(t[2]), "force": t[3], "damage": t[4],
                    "speed": t[5], "hits": t[6], "district": t[7], "good_at": list(t[8]), "gun": t[9]} for t in b.TOOLS],
-        "upgrades": [{"id": slug(u[0]), "name": u[0], "price": u[1], "growth": u[2], "levels": u[3], "text": u[4]}
+        "upgrades": [{"id": slug(u[0]), "name": u[0], "price": u[1], "growth": u[2], "levels": u[3], "text": u[4],
+                      "every": u[5][0], "mark": {u[5][1]: u[5][2]}, "mark_text": u[5][3], "district": u[6]}
                      for u in b.UPGRADES],
         "tune_prices": b.TUNE_PRICES, "tune": b.TUNE, "good_at": b.GOOD_AT, "gun_pay": b.GUN_PAY, "keep": b.KEEP,
-        "clearance": b.CLEARANCE, "heavy": b.HEAVY, "throw": b.THROW,
+        "clearance": b.CLEARANCE, "built": b.BUILT, "not_yet": [slug(n) for n in b.NOT_YET], "heavy": b.HEAVY, "throw": b.THROW,
+        "boosts": b.BOOSTS,
+        "awards": [{"id": slug(a[0]), "name": a[0], "stat": a[1], "at": a[2], "gives": a[3], "text": a[4]} for a in b.AWARDS],
+        "perks": [{"id": slug(p[0]), "name": p[0], "branch": p[1], "cost": p[2], "step": p[3], "levels": p[4],
+                   "needs": slug(p[5] or ""), "gives": p[6], "text": p[7]} for p in b.PERKS],
+        "start_tools": [slug(n) for n in b.START_TOOLS],
+        "city": {"money": b.CITY_MONEY, "money_most": b.CITY_MONEY_MOST, "tough": b.CITY_TOUGH,
+                 "points": b.POINTS, "points_more": b.POINTS_MORE, "points_bend": b.POINTS_BEND},
+        "surge": b.SURGE, "jobs": b.JOBS,
     }
+
+
+def boost_cases(n=80):
+    """Worked answers for how marks, awards, perks and a surge add up, and for
+    the reputation a city pays."""
+    rnd = random.Random(56)
+    out = []
+    for _ in range(n):
+        lv = [rnd.randint(0, u[3]) for u in b.UPGRADES]
+        awards = rnd.sample([a[0] for a in b.AWARDS], rnd.randint(0, len(b.AWARDS)))
+        perks = {p[0]: rnd.randint(1, min(p[4], 40)) for p in b.PERKS if rnd.random() < 0.6}
+        surge = rnd.random() < 0.5
+        done, city = [rnd.choice([0, 0.5, rnd.random(), 1]) for _ in range(2)], rnd.randint(1, 60)
+        out.append({"levels": {slug(u[0]): v for u, v in zip(b.UPGRADES, lv)}, "awards": [slug(x) for x in awards],
+                    "perks": {slug(k): v for k, v in perks.items()}, "surge": surge, "boosts": b.boosts(lv, awards, perks, surge),
+                    "done": done, "city": city, "points": b.points(done, city)})
+    return out
 
 
 def cases(n=300):
@@ -118,6 +144,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
     write("catalog.json", catalog())
     write("rules_cases.json", cases())
+    write("boost_cases.json", boost_cases())
     if a.panels:
         write("panels.json", panels(a.panels))
         for n in ("DoorFrame_MetalBrick", "DoorFrame_Trim"):

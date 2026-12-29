@@ -198,7 +198,7 @@ func _physics_process(delta: float) -> void:
 		_look(-stick.x * absf(stick.x) * turn * delta, -stick.y * absf(stick.y) * turn * 0.75 * delta)
 		if Input.is_action_just_pressed("jump") and is_on_floor():
 			velocity.y = JUMP
-	var pace := WALK * Rules.pace(Game.progress.level("footwork"))
+	var pace := WALK * Game.progress.pace()
 	var want := (global_basis * Vector3(move.x, 0, move.y)) * pace
 	var grip := 14.0 if is_on_floor() else 4.0
 	velocity.x = lerpf(velocity.x, want.x, minf(1.0, grip * delta))
@@ -309,7 +309,7 @@ func _swinging(delta: float) -> void:
 		if _cool <= 0.0 and _reloading <= 0.0 and Input.is_action_pressed("swing"):
 			shoot()
 	elif back and _cool <= 0.0:
-		wind(wound + delta / Rules.wind_time(Game.progress.tool(), Game.progress.level("swing_speed")))
+		wind(wound + delta / Game.progress.wind_time())
 	elif wound > 0.0:
 		swing()
 	elif _cool <= 0.0 and Input.is_action_pressed("swing"):
@@ -336,7 +336,7 @@ func throw() -> Thrown:
 ## Starts a swing; it lands a moment later, when the hand gets there.
 func swing() -> void:
 	var tool := Game.progress.tool()
-	var every := 1.0 / Rules.swings_per_second(tool, Game.progress.level("swing_speed"))
+	var every := 1.0 / Game.progress.swings_per_second()
 	_swung_wind = wound if wound > HARDLY else 0.0
 	if _swung_wind >= 1.0:
 		Game.progress.tally("heavy")
@@ -388,7 +388,7 @@ func _rumble(broke: bool) -> void:
 ## The other things this swing reaches: the nearest to the first, of the same
 ## kind of target, that this tool can break.
 func _others(house: House, first: Node3D) -> Array:
-	var more := Rules.hits(Game.progress.tool(), Game.progress.level("follow_through"), _swung_wind) - 1
+	var more := Game.progress.hits(_swung_wind) - 1
 	if more <= 0:
 		return []
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -418,7 +418,7 @@ func shoot() -> void:
 		reload()
 		return
 	rounds[tool.id] = rounds_left() - 1
-	_cool = 1.0 / Rules.swings_per_second(tool, Game.progress.level("swing_speed"))
+	_cool = 1.0 / Game.progress.swings_per_second()
 	Fx.at.play(tool.id, camera.global_position, -4.0)
 	Fx.at.flash(hands.muzzle())
 	hands.kick(1.0 if tool.id == "shotgun" else 0.6)
@@ -435,7 +435,7 @@ func shoot() -> void:
 		_trace(-camera.global_basis.z, 1.0, struck, where)
 	var order := struck.keys()
 	order.sort_custom(func(a: Node3D, b: Node3D): return struck[a] > struck[b])
-	var left := Rules.hits(tool, Game.progress.level("follow_through"))
+	var left := Game.progress.hits()
 	var from := camera.global_position
 	for b: Node3D in order:
 		if not is_instance_valid(b) or b.is_queued_for_deletion():

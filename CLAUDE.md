@@ -7,6 +7,10 @@ A first person incremental game in Godot 4.7.2 (GDScript, Forward+, Jolt). It fo
 - `data/`: written by `tools/export_data.py` from `tools/balance.py`. Never edit the JSON by hand. Change the numbers in `balance.py`, run it (its bot has to finish the city), then export.
 - `game/sim/`: the whole game as plain objects with no nodes: `Catalog`, `Rules` (the one damage and payout formula), `Progress` (you), `City`, `Lot`, `HousePlan` and `ShopPlan` (where everything in a building goes) and `Structure` (what holds it up). Anything that decides something belongs here.
 - `game/sim/session.gd`: one game in progress, and the only thing that moves it on. `tick(seconds)` for time played, `away(seconds)` for time that passed without you, `break_thing`/`break_panel` for what you did. It answers in signals.
+- `game/sim/career.gd`: what you take from city to city: reputation, perks, awards and tallies. `Session.sign_contract()` is the prestige: it swaps the city and calls `Progress.start_city()`.
+- `game/sim/boosts.gd`: the one place where marks on upgrades, awards, perks and a surge are added up. Ask `Progress` (`worth`, `damage_to`, `swings_per_second`, `pace`, `boosts()`), never the upgrade levels, so nothing is left out.
+- `game/sim/surge.gd`: the surge meter and Dot's rush jobs. Not saved, and it stands still while you're away.
+- `game/sim/num.gd`: every number on the screen: `Num.money` (rounds down), `Num.price` (rounds up), `Num.count`, `Num.plain`. Never format one by hand.
 - `game/save/`: `SaveCodec` (a `Session` to text and back, versions, the copied string), `SaveStore` (which copy to read, older copies, never losing one it can't read) and `SaveShelf`/`BrowserShelf` (files, or `localStorage` in a browser).
 - `game/game.gd`: the autoload `Game` joins the `Session` to the engine: real time in, autosaves out, signals passed on.
 - `game/world/`: shows the sim. `Site` runs a district (`Progress.place`), `Street` builds the place, `House` turns a `Lot` into nodes while you're near and one merged mesh when you're not, `Debris` is a fixed pool of bodies, `Thrown` is a thing in the air, `Mats` holds every material by the name the models use.
@@ -20,6 +24,8 @@ A first person incremental game in Godot 4.7.2 (GDScript, Forward+, Jolt). It fo
 - `game/show/` only reads. A new thing to see gets a number in `Look`, never a place in the save.
 - Repeated things go through `Batch.put` or `Street.many`, never one node each. Run `tools/measure.tscn` before and after.
 - To change what's saved, raise `SaveCodec.VERSION`, add a step to `_migrate` and a test with an old save. Loading must cope with any text at all.
+- Upgrades, marks, awards, perks, surges and jobs are tables in `tools/balance.py`. A new row needs no code if it gives a boost that's in `BOOSTS`. A perk comes after the one it needs. The script fails if any bot is stuck, or a later city takes longer than the one before.
+- Whatever grows for ever has to grow evenly: a city's toughness, its reputation and the Seasoned perk all go up by steps, not by shares, so nobody hits a wall.
 - Nothing respawns. Every change to the city goes in a `Lot`, so it's in the save.
 - The game's name is in `GameConfig.TITLE` and `project.godot` only.
 - Comfort settings (bob, shake) stay off by default.

@@ -1261,15 +1261,27 @@
    "price": 10,
    "growth": 1.58,
    "levels": 40,
-   "text": "+1 Strength and +9% damage"
+   "text": "+1 Strength and +9% damage",
+   "every": 10,
+   "mark": {
+    "damage": 0.2
+   },
+   "mark_text": "20% more damage",
+   "district": 0
   },
   {
    "id": "swing_speed",
    "name": "Swing speed",
-   "price": 30,
-   "growth": 2.4,
-   "levels": 20,
-   "text": "+4% swings a second"
+   "price": 12,
+   "growth": 1.55,
+   "levels": 40,
+   "text": "+2% swings a second",
+   "every": 10,
+   "mark": {
+    "speed": 0.08
+   },
+   "mark_text": "8% more swings",
+   "district": 0
   },
   {
    "id": "follow_through",
@@ -1277,23 +1289,41 @@
    "price": 500,
    "growth": 6.7,
    "levels": 8,
-   "text": "+1 thing hit by each swing"
+   "text": "+1 thing hit by each swing",
+   "every": 4,
+   "mark": {
+    "damage": 0.15
+   },
+   "mark_text": "15% more damage",
+   "district": 0
   },
   {
    "id": "footwork",
    "name": "Footwork",
-   "price": 40,
-   "growth": 3.7,
-   "levels": 12,
-   "text": "-5% time between targets"
+   "price": 14,
+   "growth": 1.92,
+   "levels": 24,
+   "text": "-2.5% time between targets",
+   "every": 8,
+   "mark": {
+    "pace": 0.08
+   },
+   "mark_text": "8% quicker on your feet",
+   "district": 0
   },
   {
    "id": "good_eye",
    "name": "Good eye",
-   "price": 180,
-   "growth": 2.75,
-   "levels": 15,
-   "text": "+1% chance of a clean break, which pays 5x"
+   "price": 68,
+   "growth": 1.66,
+   "levels": 30,
+   "text": "+0.5% chance of a clean break, which pays 5x",
+   "every": 10,
+   "mark": {
+    "clean_pay": 1
+   },
+   "mark_text": "a clean break pays 1x more",
+   "district": 0
   },
   {
    "id": "salvage_rate",
@@ -1301,7 +1331,13 @@
    "price": 35,
    "growth": 1.93,
    "levels": 28,
-   "text": "+8% money for everything"
+   "text": "+8% money for everything",
+   "every": 7,
+   "mark": {
+    "pay": 0.12
+   },
+   "mark_text": "12% more money",
+   "district": 0
   },
   {
    "id": "crew",
@@ -1309,20 +1345,45 @@
    "price": 6000,
    "growth": 6.6,
    "levels": 8,
-   "text": "one more worker, each adding 7% of your own rate"
+   "text": "one more worker, each adding 7% of your own rate",
+   "every": 4,
+   "mark": {
+    "pay": 0.1
+   },
+   "mark_text": "10% more money",
+   "district": 1
+  },
+  {
+   "id": "depot",
+   "name": "Depot",
+   "price": 25000,
+   "growth": 1.15,
+   "levels": 120,
+   "text": "+2% money for everything",
+   "every": 10,
+   "mark": {
+    "pay": 0.08
+   },
+   "mark_text": "8% more money",
+   "district": 1
   }
  ],
  "tune_prices": [
   0.15,
   0.3,
   0.55,
-  0.9
+  0.9,
+  1.4
  ],
  "tune": 1.18,
  "good_at": 1.5,
  "gun_pay": 0.8,
  "keep": 0.25,
  "clearance": 0.5,
+ "built": 2,
+ "not_yet": [
+  "angle_grinder"
+ ],
  "heavy": {
   "wind": 1.5,
   "damage": 2.5,
@@ -1332,5 +1393,515 @@
  "throw": {
   "lift": 8,
   "damage": 4
+ },
+ "boosts": {
+  "pay": 1.0,
+  "damage": 1.0,
+  "speed": 1.0,
+  "pace": 1.0,
+  "price": 1.0,
+  "job_wait": 1.0,
+  "supports": 1.0,
+  "strength": 0,
+  "crew": 0,
+  "clean_pay": 5,
+  "chain_max": 2.0,
+  "chain_time": 3.0,
+  "surge_time": 20.0,
+  "keep": 0.25,
+  "clearance": 0.5,
+  "tune_ups": 4,
+  "start_tools": 0
+ },
+ "awards": [
+  {
+   "id": "first_crumbs",
+   "name": "First crumbs",
+   "stat": "things",
+   "at": 25,
+   "gives": {
+    "pay": 0.02
+   },
+   "text": "Break 25 things"
+  },
+  {
+   "id": "getting_into_it",
+   "name": "Getting into it",
+   "stat": "things",
+   "at": 250,
+   "gives": {
+    "damage": 0.03
+   },
+   "text": "Break 250 things"
+  },
+  {
+   "id": "thousand_up",
+   "name": "Thousand up",
+   "stat": "things",
+   "at": 1000,
+   "gives": {
+    "pay": 0.04
+   },
+   "text": "Break 1,000 things"
+  },
+  {
+   "id": "nothing_left_on_the_shelf",
+   "name": "Nothing left on the shelf",
+   "stat": "things",
+   "at": 5000,
+   "gives": {
+    "damage": 0.06
+   },
+   "text": "Break 5,000 things"
+  },
+  {
+   "id": "dust_to_dust",
+   "name": "Dust to dust",
+   "stat": "things",
+   "at": 25000,
+   "gives": {
+    "pay": 0.08
+   },
+   "text": "Break 25,000 things"
+  },
+  {
+   "id": "one_down",
+   "name": "One down",
+   "stat": "buildings",
+   "at": 1,
+   "gives": {
+    "damage": 0.03
+   },
+   "text": "Bring down a building"
+  },
+  {
+   "id": "row_of_ten",
+   "name": "Row of ten",
+   "stat": "buildings",
+   "at": 10,
+   "gives": {
+    "pay": 0.03
+   },
+   "text": "Bring down 10 buildings"
+  },
+  {
+   "id": "clear_view",
+   "name": "Clear view",
+   "stat": "buildings",
+   "at": 50,
+   "gives": {
+    "pace": 0.04
+   },
+   "text": "Bring down 50 buildings"
+  },
+  {
+   "id": "skyline",
+   "name": "Skyline",
+   "stat": "buildings",
+   "at": 120,
+   "gives": {
+    "pay": 0.05
+   },
+   "text": "Bring down 120 buildings"
+  },
+  {
+   "id": "five_hundred",
+   "name": "Five hundred",
+   "stat": "buildings",
+   "at": 500,
+   "gives": {
+    "damage": 0.1
+   },
+   "text": "Bring down 500 buildings"
+  },
+  {
+   "id": "clean_hands",
+   "name": "Clean hands",
+   "stat": "clean",
+   "at": 10,
+   "gives": {
+    "pay": 0.02
+   },
+   "text": "Make 10 clean breaks"
+  },
+  {
+   "id": "surgeon",
+   "name": "Surgeon",
+   "stat": "clean",
+   "at": 250,
+   "gives": {
+    "clean_pay": 1
+   },
+   "text": "Make 250 clean breaks"
+  },
+  {
+   "id": "don_t_stop",
+   "name": "Don't stop",
+   "stat": "full_chains",
+   "at": 1,
+   "gives": {
+    "speed": 0.02
+   },
+   "text": "Get a chain as long as it goes"
+  },
+  {
+   "id": "never_stopped",
+   "name": "Never stopped",
+   "stat": "full_chains",
+   "at": 50,
+   "gives": {
+    "speed": 0.04
+   },
+   "text": "Get 50 chains as long as they go"
+  },
+  {
+   "id": "on_a_roll",
+   "name": "On a roll",
+   "stat": "surges",
+   "at": 1,
+   "gives": {
+    "pay": 0.02
+   },
+   "text": "Have a surge"
+  },
+  {
+   "id": "rolling",
+   "name": "Rolling",
+   "stat": "surges",
+   "at": 40,
+   "gives": {
+    "surge_time": 3.0
+   },
+   "text": "Have 40 surges"
+  },
+  {
+   "id": "on_call",
+   "name": "On call",
+   "stat": "jobs",
+   "at": 1,
+   "gives": {
+    "pay": 0.02
+   },
+   "text": "Finish a rush job for Dot"
+  },
+  {
+   "id": "dot_s_favourite",
+   "name": "Dot's favourite",
+   "stat": "jobs",
+   "at": 25,
+   "gives": {
+    "pay": 0.05
+   },
+   "text": "Finish 25 rush jobs"
+  },
+  {
+   "id": "good_arm",
+   "name": "Good arm",
+   "stat": "threw",
+   "at": 25,
+   "gives": {
+    "damage": 0.03
+   },
+   "text": "Throw 25 things"
+  },
+  {
+   "id": "toolbox",
+   "name": "Toolbox",
+   "stat": "tools",
+   "at": 4,
+   "gives": {
+    "damage": 0.03
+   },
+   "text": "Own four tools at once"
+  },
+  {
+   "id": "one_of_each",
+   "name": "One of each",
+   "stat": "kinds",
+   "at": 30,
+   "gives": {
+    "pay": 0.04
+   },
+   "text": "Break 30 different kinds of thing"
+  },
+  {
+   "id": "maple_court",
+   "name": "Maple Court",
+   "stat": "districts",
+   "at": 1,
+   "gives": {
+    "pay": 0.04
+   },
+   "text": "Bring down all of a district"
+  },
+  {
+   "id": "six_figures",
+   "name": "Six figures",
+   "stat": "earned",
+   "at": 100000,
+   "gives": {
+    "pay": 0.02
+   },
+   "text": "Earn $100,000 in all"
+  },
+  {
+   "id": "eight_figures",
+   "name": "Eight figures",
+   "stat": "earned",
+   "at": 10000000,
+   "gives": {
+    "pay": 0.04
+   },
+   "text": "Earn $10 million in all"
+  },
+  {
+   "id": "second_city",
+   "name": "Second city",
+   "stat": "cities",
+   "at": 1,
+   "gives": {
+    "damage": 0.05
+   },
+   "text": "Sign for another city"
+  },
+  {
+   "id": "five_cities",
+   "name": "Five cities",
+   "stat": "cities",
+   "at": 5,
+   "gives": {
+    "pay": 0.1
+   },
+   "text": "Sign for five more cities"
+  }
+ ],
+ "perks": [
+  {
+   "id": "own_gloves",
+   "name": "Own gloves",
+   "branch": "Hands",
+   "cost": 1,
+   "step": 1,
+   "levels": 3,
+   "needs": "",
+   "gives": {
+    "start_tools": 1
+   },
+   "text": "Start a city with gloves, then an axe, then a pickaxe"
+  },
+  {
+   "id": "old_muscle",
+   "name": "Old muscle",
+   "branch": "Hands",
+   "cost": 2,
+   "step": 1,
+   "levels": 4,
+   "needs": "own_gloves",
+   "gives": {
+    "strength": 2
+   },
+   "text": "+2 Strength that you never paid for"
+  },
+  {
+   "id": "rhythm",
+   "name": "Rhythm",
+   "branch": "Hands",
+   "cost": 2,
+   "step": 2,
+   "levels": 3,
+   "needs": "own_gloves",
+   "gives": {
+    "chain_time": 0.5,
+    "chain_max": 0.25
+   },
+   "text": "The chain waits half a second longer and goes up to 0.25 higher"
+  },
+  {
+   "id": "read_the_walls",
+   "name": "Read the walls",
+   "branch": "Hands",
+   "cost": 2,
+   "step": 1,
+   "levels": 4,
+   "needs": "own_gloves",
+   "gives": {
+    "supports": -0.1
+   },
+   "text": "Buildings fall with 10% fewer of their walls gone"
+  },
+  {
+   "id": "fifth_tune_up",
+   "name": "Fifth tune-up",
+   "branch": "Hands",
+   "cost": 6,
+   "step": 0,
+   "levels": 1,
+   "needs": "old_muscle",
+   "gives": {
+    "tune_ups": 1
+   },
+   "text": "Every tool takes one more tune-up"
+  },
+  {
+   "id": "good_name",
+   "name": "Good name",
+   "branch": "Trade",
+   "cost": 1,
+   "step": 1,
+   "levels": 5,
+   "needs": "",
+   "gives": {
+    "pay": 0.12
+   },
+   "text": "+12% money for everything"
+  },
+  {
+   "id": "trade_prices",
+   "name": "Trade prices",
+   "branch": "Trade",
+   "cost": 2,
+   "step": 1,
+   "levels": 4,
+   "needs": "good_name",
+   "gives": {
+    "price": -0.06
+   },
+   "text": "Upgrades, tools and tune-ups cost 6% less"
+  },
+  {
+   "id": "friends_at_the_council",
+   "name": "Friends at the council",
+   "branch": "Trade",
+   "cost": 3,
+   "step": 2,
+   "levels": 2,
+   "needs": "good_name",
+   "gives": {
+    "clearance": -0.1
+   },
+   "text": "The next permit opens when 10% less is down"
+  },
+  {
+   "id": "salvage_yard",
+   "name": "Salvage yard",
+   "branch": "Trade",
+   "cost": 3,
+   "step": 2,
+   "levels": 3,
+   "needs": "trade_prices",
+   "gives": {
+    "keep": 0.1
+   },
+   "text": "Things buried in a collapse pay 10% more of their worth"
+  },
+  {
+   "id": "old_hands",
+   "name": "Old hands",
+   "branch": "Firm",
+   "cost": 1,
+   "step": 1,
+   "levels": 3,
+   "needs": "",
+   "gives": {
+    "crew": 1
+   },
+   "text": "One more worker, from the first day"
+  },
+  {
+   "id": "knows_the_way",
+   "name": "Knows the way",
+   "branch": "Firm",
+   "cost": 2,
+   "step": 1,
+   "levels": 4,
+   "needs": "old_hands",
+   "gives": {
+    "pace": 0.08
+   },
+   "text": "8% quicker on your feet"
+  },
+  {
+   "id": "second_wind",
+   "name": "Second wind",
+   "branch": "Firm",
+   "cost": 2,
+   "step": 1,
+   "levels": 3,
+   "needs": "old_hands",
+   "gives": {
+    "surge_time": 5.0
+   },
+   "text": "Surges last 5 seconds longer"
+  },
+  {
+   "id": "dot_s_diary",
+   "name": "Dot's diary",
+   "branch": "Firm",
+   "cost": 2,
+   "step": 2,
+   "levels": 2,
+   "needs": "old_hands",
+   "gives": {
+    "job_wait": -0.2
+   },
+   "text": "Rush jobs come 20% sooner"
+  },
+  {
+   "id": "seasoned",
+   "name": "Seasoned",
+   "branch": "Firm",
+   "cost": 3,
+   "step": 1,
+   "levels": 9999,
+   "needs": "second_wind",
+   "gives": {
+    "pay": 0.1,
+    "damage": 0.1
+   },
+   "text": "+10% money and damage, as often as you like"
+  }
+ ],
+ "start_tools": [
+  "work_gloves",
+  "axe",
+  "pickaxe"
+ ],
+ "city": {
+  "money": 5.0,
+  "money_most": 1e+60,
+  "tough": 0.15,
+  "points": 6,
+  "points_more": 0.25,
+  "points_bend": 1.2
+ },
+ "surge": {
+  "breaks": 25,
+  "pay": 1.0,
+  "speed": 0.3,
+  "pace": 0.15
+ },
+ "jobs": {
+  "wait": 240.0,
+  "awake": 45.0,
+  "from": 60,
+  "bonus": 0.5,
+  "surge": 1.5,
+  "kinds": [
+   {
+    "id": "things",
+    "count": 15,
+    "seconds": 60
+   },
+   {
+    "id": "material",
+    "count": 8,
+    "seconds": 75
+   },
+   {
+    "id": "building",
+    "count": 1,
+    "seconds": 180
+   }
+  ]
  }
 }

@@ -56,7 +56,7 @@ static func of(session: Session) -> Look:
 			l.depot.append(d.id)
 	l.bricks = mini(24, ceili(l.down / 2.0))
 	l.skip_full = clampf(fmod(l.things, 400.0) / 400.0 + (0.15 if l.things > 0 else 0.0), 0.0, 1.0)
-	l.crew = p.level("crew")
+	l.crew = p.crew()
 	l.busy = 1.0 + 0.05 * l.crew
 	# Quick at first, so the first few houses show on the hill.
 	l.homes = roundi(lerpf(HOMES[0], HOMES[1], sqrt(l.done)))

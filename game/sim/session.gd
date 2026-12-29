@@ -11,16 +11,22 @@ signal chain_changed(chain: float)
 signal warned(lot: Lot, seconds: float)
 ## It's down and paid for: {"shell", "buried_pay", "buried", "stripped"}.
 signal fell(lot: Lot, result: Dictionary)
+## You've earned an award, and it already counts.
+signal awarded(award: Dictionary)
 
 ## How long a building creaks for before it goes.
 const COUNTDOWN := 6.0
-## The share of a district that has to be down before the next one's permit.
-const PERMIT_AT := 0.5
+## The share of the last district that has to be down before you can sign for
+## another city.
+const SIGN_AT := 0.5
 ## The most time away that counts, for one absence.
 const AWAY_MOST := 8.0 * 3600.0
 
 var city := City.new()
 var progress := Progress.new()
+var career: Career:
+	get: return progress.career
+var surge := Surge.new()
 ## Seconds that have gone by in the city, played or away. Gardens grow by it.
 var clock := 0.0
 var chain := 1.0
@@ -30,22 +36,44 @@ var _links := 0
 var _falling := {}         ## Lot: seconds until it goes.
 
 
-## Moves the game on. Safe with any number: nonsense is ignored.
+func _init() -> void:
+	surge.changed.connect(_on_surge_changed)
+	surge.job_over.connect(_on_job_over)
+	progress.changed.connect(check_awards)
+	surge.wait = _job_wait()
+
+
+## Moves the game on. Safe with any number: nonsense is ignored. Goes from one
+## event to the next, so what happens in a long tick happens in order.
 func tick(delta: float) -> void:
 	if not is_finite(delta) or delta <= 0.0:
 		return
-	var was := clock
-	clock += delta
 	progress.played += delta
+	while delta > 0.0:
+		var step := minf(delta, _soonest())
+		delta -= step
+		clock += step
+		if chain_left > 0.0:
+			chain_left -= step
+			if chain_left <= 1e-9:
+				_end_chain()
+		for lot: Lot in _falling.keys():
+			_falling[lot] -= step
+			if _falling[lot] <= 1e-9:
+				_collapse(lot, clock)
+		surge.tick(step)
+		if surge.wants_job:
+			_ring()
+
+
+## Seconds until the next thing that happens by itself.
+func _soonest() -> float:
+	var out := surge.soonest()
 	if chain_left > 0.0:
-		chain_left -= delta
-		if chain_left <= 0.0:
-			_end_chain()
-	for lot: Lot in _falling.keys():
-		if delta >= _falling[lot]:
-			_collapse(lot, was + _falling[lot])
-		else:
-			_falling[lot] -= delta
+		out = minf(out, chain_left)
+	for left: float in _falling.values():
+		out = minf(out, left)
+	return maxf(out, 1e-9)
 
 
 ## Time that passed without you: the window hidden, the machine asleep, the
@@ -65,18 +93,29 @@ func away(seconds: float) -> float:
 ## You broke a thing in `lot`. Returns {"paid", "clean", "chain"}; nothing is
 ## paid for the same thing twice.
 func break_thing(lot: Lot, i: int, shot := false) -> Dictionary:
-	if lot.gone.has(i):
+	if lot.gone.has(i) or not _here(lot):
 		return {"paid": 0.0, "clean": false, "chain": chain}
 	var t := Catalog.thing(lot.get_plan().things[i].id)
 	lot.gone[i] = true
 	lot.out.erase(i)
 	progress.count_broken(t.id)
-	var clean := rng.randf() < Rules.clean_chance(progress.level("good_eye"))
+	var clean := rng.randf() < progress.clean_chance()
 	var at := chain
 	var paid := progress.pay(t.value, at, clean, shot)
+	career.count("things")
+	career.count("earned", paid)
+	if clean:
+		career.count("clean")
 	_bump_chain()
 	earned.emit(paid, t)
+	_counted(t, paid)
 	return {"paid": paid, "clean": clean, "chain": at}
+
+
+## Whether a lot is in this city. The last one may still be on the screen for a
+## moment after you've signed for another, and it doesn't pay any more.
+func _here(lot: Lot) -> bool:
+	return city.lots[lot.index] == lot
 
 
 func break_glass(lot: Lot, i: int) -> void:
@@ -86,7 +125,7 @@ func break_glass(lot: Lot, i: int) -> void:
 ## A panel of the shell went. Starts the building's fall if it was the last one
 ## holding it up.
 func break_panel(lot: Lot, i: int) -> void:
-	if lot.down or lot.walls_gone.has(i):
+	if lot.down or lot.walls_gone.has(i) or not _here(lot):
 		return
 	lot.walls_gone[i] = true
 	_bump_chain()
@@ -115,19 +154,27 @@ func _collapse(lot: Lot, at: float) -> void:
 	var inside := lot.inside_left(true)
 	var buried := lot.things_left(true)
 	var shell := progress.pay(lot.building.value)
-	var rest := progress.pay(inside * float(Catalog.data().keep))
+	var rest := progress.pay(inside * float(progress.boosts().keep))
 	lot.down = true
 	lot.cleared_at = at
 	progress.count_broken(lot.building.id)
+	career.count("buildings")
+	career.count("earned", shell + rest)
+	if city.in_district(lot.district()).all(func(l: Lot) -> bool: return l.down):
+		career.count("districts")
 	earned.emit(shell + rest, lot.building)
+	_counted(lot.building, shell + rest)
 	fell.emit(lot, {"shell": shell, "buried_pay": rest, "buried": buried, "stripped": lot.gone.size()})
 
 
 func _bump_chain() -> void:
 	# Counted in links, so adding 0.05 over and over can't drift.
 	_links += 1
-	chain = minf(1.0 + Rules.CHAIN_STEP * _links, Rules.CHAIN_MAX)
-	chain_left = Rules.CHAIN_TIME
+	var was := chain
+	chain = minf(1.0 + Rules.CHAIN_STEP * _links, progress.chain_max())
+	if chain > was and chain >= progress.chain_max():
+		career.count("full_chains")
+	chain_left = float(progress.boosts().chain_time)
 	progress.best_chain = maxf(progress.best_chain, chain)
 	chain_changed.emit(chain)
 
@@ -139,11 +186,147 @@ func _end_chain() -> void:
 	chain_changed.emit(chain)
 
 
+# --- Surges, rush jobs and awards ------------------------------------------------
+
+func _counted(row: Dictionary, paid: float) -> void:
+	if surge.count(row, paid, chain >= progress.chain_max()):
+		_start_surge(1.0)
+	check_awards()
+
+
+func _start_surge(times: float) -> void:
+	career.count("surges")
+	surge.begin(float(progress.boosts().surge_time) * times)
+
+
+func _on_surge_changed() -> void:
+	if progress.surging != surge.on():
+		progress.surging = surge.on()
+		progress.changed.emit()
+
+
+func _job_wait() -> float:
+	return float(Catalog.data().jobs.wait) * float(progress.boosts().job_wait) * rng.randf_range(0.75, 1.25)
+
+
+## Dot rings. The job is always something you can do where you are.
+func _ring() -> void:
+	surge.wants_job = false
+	surge.wait = _job_wait()
+	if career.stat("things") < float(Catalog.data().jobs.from):
+		return
+	var jobs := possible_jobs()
+	if not jobs.is_empty():
+		surge.offer(jobs[rng.randi() % jobs.size()])
+
+
+## Every rush job there's plenty left here for, with the tools you own.
+func possible_jobs() -> Array[Dictionary]:
+	var able := {}
+	var left := {}             ## Material: how many things you could break.
+	var all := 0
+	var shell := false
+	for lot in city.in_district(progress.place):
+		if lot.down:
+			continue
+		shell = shell or not _falling.has(lot) and progress.owned_tool_for(lot.building) != ""
+		var here := lot.counts.duplicate()
+		for i: int in lot.gone:
+			here[lot.get_plan().things[i].id] -= 1
+		for id: String in here:
+			var t := Catalog.thing(id)
+			if not able.has(id):
+				able[id] = progress.owned_tool_for(t) != ""
+			if able[id]:
+				left[t.material] = left.get(t.material, 0) + here[id]
+				all += here[id]
+	var out: Array[Dictionary] = []
+	for k: Dictionary in Catalog.data().jobs.kinds:
+		var plenty := int(k.count) * 4
+		var j := {"id": k.id, "count": int(k.count), "seconds": float(k.seconds)}
+		if k.id == "building" and shell or k.id == "things" and all >= plenty:
+			out.append(j)
+		elif k.id == "material":
+			for m: String in left:
+				if left[m] >= plenty:
+					out.append(j.merged({"material": m}))
+	return out
+
+
+func _on_job_over(job: Dictionary, won: bool) -> void:
+	if not won:
+		return
+	career.count("jobs")
+	var bonus := progress.receive(job.made * float(Catalog.data().jobs.bonus))
+	job["bonus"] = bonus
+	career.count("earned", bonus)
+	_start_surge(float(Catalog.data().jobs.surge))
+
+
+func check_awards() -> void:
+	career.reach("tools", progress.tools.size())
+	career.reach("kinds", progress.broken.size())
+	career.reach("threw", float(progress.notes.get("threw", 0)))
+	var got := career.take_awards()
+	for a in got:
+		awarded.emit(a)
+	if not got.is_empty():
+		progress.changed.emit()
+
+
+# --- Another city ----------------------------------------------------------------
+
+## Whether enough of this one's down to leave it.
+func can_sign() -> bool:
+	return progress.district == Catalog.BUILT - 1 and city.district_done(Catalog.BUILT - 1) >= SIGN_AT and career.city < Career.CITIES_MOST
+
+
+## The reputation for leaving now.
+func points_now() -> int:
+	return career.points_for(range(Catalog.BUILT).map(func(d: int) -> float: return city.district_done(d)))
+
+
+## Leaves this city for the next: a whole one, tougher and better paid. Money,
+## upgrades and tools stay behind; your career comes with you. Returns the
+## reputation it was worth, or 0 if you can't go yet.
+func sign_contract() -> int:
+	if not can_sign():
+		return 0
+	settle()
+	var got := points_now()
+	_falling.clear()
+	_end_chain()
+	surge.stop()
+	career.points += got
+	career.city += 1
+	career.count("cities")
+	city = City.new(career.city)
+	clock = 0.0
+	surge.wait = _job_wait()
+	progress.start_city()
+	ease_props()
+	return got
+
+
+func buy_perk(id: String) -> bool:
+	if not career.buy_perk(id):
+		return false
+	ease_props()
+	progress.take_start_tools()    # Also says that things have changed.
+	return true
+
+
+## Tells the lots how many walls it takes now.
+func ease_props() -> void:
+	for lot in city.lots:
+		lot.props = float(progress.boosts().supports)
+
+
 # --- Getting about -------------------------------------------------------------
 
 ## Whether the next district's permit can be bought yet, money aside.
 func permit_open() -> bool:
-	return progress.district + 1 < Catalog.BUILT and city.district_done(progress.district) >= PERMIT_AT
+	return progress.district + 1 < Catalog.BUILT and city.district_done(progress.district) >= float(progress.boosts().clearance)
 
 
 func buy_permit() -> bool:
@@ -161,7 +344,7 @@ func travel(to: int) -> bool:
 # --- Saving ----------------------------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"clock": clock, "progress": progress.to_dict(), "city": city.to_dict()}
+	return {"clock": clock, "career": career.to_dict(), "progress": progress.to_dict(), "city": city.to_dict()}
 
 
 ## A session from saved data. Anything missing, unknown or out of range is left
@@ -169,7 +352,13 @@ func to_dict() -> Dictionary:
 static func from_dict(d: Dictionary) -> Session:
 	var s := Session.new()
 	s.clock = SaveCodec.number(d, "clock", 0.0, 0.0, 1e12)
+	s.career.from_dict(SaveCodec.dictionary(d, "career"))
+	if s.career.city > 1:
+		s.city = City.new(s.career.city)
 	s.progress.from_dict(SaveCodec.dictionary(d, "progress"))
 	s.city.from_dict(SaveCodec.dictionary(d, "city"), s.clock)
+	s.ease_props()
 	s.settle()
+	s.check_awards()
+	s.surge.wait = s._job_wait()
 	return s

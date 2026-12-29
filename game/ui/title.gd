@@ -77,12 +77,12 @@ func show_main() -> void:
 	var name := SiteTheme.label(GameConfig.TITLE.replace(" ", "\n"), 104, SiteTheme.YELLOW)
 	name.add_theme_constant_override("line_spacing", -26)
 	_col.add_child(name)
-	_col.add_child(SiteTheme.label("%d buildings left to knock down" % Game.city.standing(), 18, SiteTheme.DIM, false))
+	_col.add_child(SiteTheme.label("%s:  %d buildings left to knock down" % [Career.city_name(Game.session.career.city), Game.city.standing()], 18, SiteTheme.DIM, false))
 	_col.add_child(Control.new())
 	if _found in NEWS:
 		_text(NEWS[_found])
 	if _playable():
-		_col.add_child(LGUi.button("Back to work  ·  " + Rules.money(Game.progress.money), _play, WIDTH))
+		_col.add_child(LGUi.button("Back to work  ·  " + Num.money(Game.progress.money), _play, WIDTH))
 		_col.add_child(LGUi.button("Start again", _ask_new, WIDTH))
 	else:
 		_col.add_child(LGUi.button("Start work", _new, WIDTH))
@@ -101,7 +101,7 @@ func _play() -> void:
 
 func _ask_new() -> void:
 	_clear("Start again?")
-	_text("Every house you've knocked down goes back up, and your money and tools go. This city is kept under \"Copy or load a save\" until you next do this.")
+	_text("Every house you've knocked down goes back up, and your money, tools, awards and reputation go. This city is kept under \"Copy or load a save\" until you next do this.")
 	_col.add_child(LGUi.button("Keep my city", show_main, WIDTH))
 	var b := LGUi.button("Start again", _new, WIDTH)
 	b.theme_type_variation = "DangerButton"

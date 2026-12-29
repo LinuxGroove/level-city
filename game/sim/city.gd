@@ -3,12 +3,13 @@ extends RefCounted
 ## The whole of Saltmere as plain data: 334 lots in six districts, holding
 ## between them exactly the things the catalogue counts.
 
+## The first city's. Each one after it has the next.
 const SEED := 51
 
 var lots: Array[Lot] = []
 
 
-func _init() -> void:
+func _init(number := 1) -> void:
 	for d in Catalog.data().districts.size():
 		var shells: Array[Dictionary] = []
 		for b: Dictionary in Catalog.buildings_in(d):
@@ -18,6 +19,7 @@ func _init() -> void:
 		for n in shells.size():
 			var lot := Lot.new()
 			lot.index = lots.size()
+			lot.seed = SEED + number - 1
 			lot.number = n
 			lot.building = shells[n]
 			for t: Dictionary in things:

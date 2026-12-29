@@ -44,6 +44,7 @@ var _rack_key := ""
 var _count_left := 0.0
 var _wind_bar: ProgressBar
 var _rounds: Label
+var _surge: SurgePanel
 
 
 func _ready() -> void:
@@ -85,6 +86,9 @@ func _top() -> void:
 	a.add_child(_strength)
 	_place(left, Control.PRESET_TOP_LEFT, Vector2(22, 20))
 
+	_surge = SurgePanel.new()
+	_place(_surge, Control.PRESET_TOP_LEFT, Vector2(22, 124))
+
 	var mid := SiteTheme.plate()
 	var b := VBoxContainer.new()
 	b.add_theme_constant_override("separation", 8)
@@ -104,7 +108,7 @@ func _top() -> void:
 	var c := VBoxContainer.new()
 	c.add_theme_constant_override("separation", 0)
 	right.add_child(c)
-	var t := SiteTheme.label("City", 14, SiteTheme.DIM)
+	var t := SiteTheme.label(Career.city_name(Game.session.career.city), 14, SiteTheme.DIM)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	c.add_child(t)
 	_standing = SiteTheme.label("", 20)
@@ -237,7 +241,7 @@ func _rack() -> void:
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", SiteTheme.box(SiteTheme.YELLOW if held else SiteTheme.PLATE_LIGHT if owned else Color(SiteTheme.PLATE_LIGHT, 0.4), 8, 14))
 		p.custom_minimum_size = Vector2(108, 0)
-		var l := SiteTheme.label(t.name if owned else "%s\n%s" % [t.name, Rules.price(t.price)], 13, SiteTheme.NAVY if held else SiteTheme.TEXT if owned else SiteTheme.DIM)
+		var l := SiteTheme.label(t.name if owned else "%s\n%s" % [t.name, Num.price(Game.progress.tool_price(t.id))], 13, SiteTheme.NAVY if held else SiteTheme.TEXT if owned else SiteTheme.DIM)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		p.add_child(l)
@@ -262,7 +266,7 @@ func _process(delta: float) -> void:
 	_shown_money = lerpf(_shown_money, Game.progress.money, minf(1.0, delta * 10.0))
 	if absf(_shown_money - Game.progress.money) < 0.6:
 		_shown_money = Game.progress.money
-	_money.text = Rules.money(_shown_money)
+	_money.text = Num.money(_shown_money)
 	_bounce_for -= delta
 	if _dot_for > 0.0:
 		_dot_for -= delta
@@ -286,11 +290,11 @@ func _hints() -> void:
 	var p := Game.progress
 	(_prompt.get_parent() as Control).visible = site != null and site.at_van()
 	var show := ""
-	if p.broken.is_empty():
+	if p.broken.is_empty() and Game.session.career.city == 1:
 		show = "swing" if site.nearest_house(site.player.global_position) and site.distance_to(site.nearest_house(site.player.global_position), site.player.global_position) < 0.5 else "move"
-	elif p.level("strength") == 0 and p.money >= 10.0:
+	elif p.level("strength") == 0 and p.money >= p.upgrade_price("strength"):
 		show = "clipboard"
-	elif p.tools.size() == 1 and p.money >= 150.0:
+	elif p.tools.size() == 1 and p.money >= p.tool_price("work_gloves"):
 		show = "van"
 	elif site.player.carry.full():
 		show = "throw" if int(p.notes.get("threw", 0)) < 3 else ""
@@ -347,7 +351,7 @@ func _tag_text() -> void:
 	var name := house.name_of(_target)
 	var health := house.health(_target)
 	if why == "":
-		var worth: String = "" if row.value == 0 or row.building else Rules.money(Game.progress.worth(row.value, 1.0, false, Game.progress.tool().gun)) + "  "
+		var worth: String = "" if row.value == 0 or row.building else Num.money(Game.progress.worth(row.value, 1.0, false, Game.progress.tool().gun)) + "  "
 		_set_tag(name, worth + str(row.material).capitalize(), SiteTheme.GREEN, health if health < 1.0 else -1.0)
 	else:
 		var need := "Needs Strength %d" % int(row.strength)
@@ -415,7 +419,7 @@ func show_survey(on: bool) -> void:
 		var h := site.nearest_house(site.player.global_position)
 		if h and h.is_open:
 			_survey_tag.text = "%s   %s left inside\nTake %d more of the yellow walls to bring it down" % [h.lot.building.name,
-				Rules.money(h.lot.inside_left()), h.structure.needed() - h.structure.lost()]
+				Num.money(Game.progress.worth(h.lot.inside_left())), h.structure.needed() - h.structure.lost()]
 	_survey_plate.visible = _survey_tag.text != ""
 	_survey_plate.reset_size()
 
@@ -424,8 +428,8 @@ func show_collapse(h: House, r: Dictionary) -> void:
 	for c in _card_col.get_children():
 		c.queue_free()
 	_card_col.add_child(SiteTheme.label("%s %d is down" % [h.lot.building.name, h.lot.number + 1], 20, SiteTheme.YELLOW))
-	for line: Array in [["The building", Rules.money(r.shell)], ["Broken by hand", "%d things" % r.stripped],
-			["Buried with it", "%d things, %s" % [r.buried, Rules.money(r.buried_pay)]]]:
+	for line: Array in [["The building", Num.money(r.shell)], ["Broken by hand", "%s things" % Num.count(r.stripped)],
+			["Buried with it", "%s things, %s" % [Num.count(r.buried), Num.money(r.buried_pay)]]]:
 		var row := HBoxContainer.new()
 		var a := SiteTheme.label(line[0], 17, SiteTheme.DIM, false)
 		a.custom_minimum_size.x = 150

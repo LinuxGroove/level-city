@@ -124,7 +124,7 @@ func flash(where: Vector3) -> void:
 
 
 func money(where: Vector3, amount: float, clean: bool, chain: float) -> void:
-	_number(where, "+" + Rules.money(amount) + ("  clean break!" if clean else ""), Color("ffe27a") if clean else Color("ffc42e"),
+	_number(where, "+" + Num.money(amount) + ("  clean break!" if clean else ""), Color("ffe27a") if clean else Color("ffc42e"),
 		1.35 if clean else 1.0 + 0.25 * (chain - 1.0), 0.95, Vector3(randf_range(-0.1, 0.1), 0.6, randf_range(-0.1, 0.1)))
 
 
@@ -132,7 +132,7 @@ func money(where: Vector3, amount: float, clean: bool, chain: float) -> void:
 func damage(where: Vector3, amount: float) -> void:
 	if amount < 0.5 or not LGSettings.get_value("play", "hit_numbers", true):
 		return
-	var text := str(roundi(amount)) if amount < 1000.0 else Rules.money(amount).trim_prefix("$")
+	var text := Num.count(maxf(1.0, amount))
 	_number(where, text, Color("fff6e6"), 0.72, 0.6, Vector3(randf_range(-0.35, 0.35), 0.38, randf_range(-0.35, 0.35)))
 
 

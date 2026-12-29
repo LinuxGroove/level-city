@@ -11,6 +11,11 @@ signal fell(lot: Lot, result: Dictionary)
 ## Money, tools, upgrades or the district changed.
 signal progress_changed
 signal bought(what: String)
+## The meter or the time left of a surge jumped: see Session.surge.
+signal surge_changed
+signal job_offered(job: Dictionary)
+signal job_over(job: Dictionary, won: bool)
+signal awarded(award: Dictionary)
 signal said(who: String, text: String)
 
 const AUTOSAVE := 20.0
@@ -38,7 +43,7 @@ func _ready() -> void:
 	bought.connect(func(_what): save_game())
 	if OS.has_feature("web"):
 		BrowserShelf.on_leaving(_leaving)
-	LGSettings.changed.connect(func(section, key, _v): if section == "play" and key == "guns": _apply_guns())
+	LGSettings.changed.connect(_on_setting)
 
 
 func new_game() -> void:
@@ -54,9 +59,26 @@ func _use(s: Session, seen: float) -> void:
 	s.warned.connect(warned.emit)
 	s.fell.connect(_on_fell)
 	s.progress.changed.connect(progress_changed.emit)
+	s.surge.changed.connect(surge_changed.emit)
+	s.surge.job_offered.connect(job_offered.emit)
+	s.surge.job_over.connect(job_over.emit)
+	s.awarded.connect(awarded.emit)
 	_apply_guns()
+	_apply_numbers()
 	progress_changed.emit()
 	chain_changed.emit(s.chain)
+
+
+func _on_setting(section: String, key: String, _value: Variant) -> void:
+	if section == "play" and key == "guns":
+		_apply_guns()
+	elif section == "play" and key == "numbers":
+		_apply_numbers()
+		progress_changed.emit()
+
+
+func _apply_numbers() -> void:
+	Num.style = str(LGSettings.get_value("play", "numbers", Num.SHORT))
 
 
 func _apply_guns() -> void:
@@ -150,6 +172,14 @@ func start_again() -> void:
 	if saving:
 		_shelf().keep_before()
 	new_game()
+
+
+## Leaves for the next city. Returns the reputation it paid, or 0 if it can't.
+func sign_contract() -> int:
+	var got := session.sign_contract()
+	if got > 0:
+		save_game()
+	return got
 
 
 ## The game as a string to copy.

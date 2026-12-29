@@ -4,10 +4,12 @@ extends RefCounted
 
 signal changed
 
-const TUNE_UPS := 4
-## Far more than the whole city pays, and still exact to the cent.
-const MOST := 1e13
+## More than the last of a thousand cities pays, and nowhere near overflowing.
+const MOST := 1e75
 
+## What you brought with you from other cities.
+var career := Career.new()
+var surging := false       ## Whether there's a surge on. Session's to say.
 var money := 0.0
 var earned := 0.0
 var played := 0.0          ## Seconds of play.
@@ -20,10 +22,32 @@ var broken := {}           ## Thing id: how many you've broken by hand.
 var best_chain := 1.0
 var notes := {}            ## Hints and lines already shown.
 var guns := true           ## Whether guns are in the game: see allow_guns.
+var _boosts := {}
+var _boosts_for := []
 
 
 func level(id: String) -> int:
 	return int(levels.get(id, 0))
+
+
+## Everything that makes you better, added up: see Boosts. Worked out again
+## only when something it depends on has changed.
+func boosts() -> Dictionary:
+	var key := [levels.hash(), career.awards.size(), career.perks.hash(), surging]
+	if key != _boosts_for:
+		_boosts_for = key
+		_boosts = Boosts.of(levels, career.awards, career.perks, surging)
+	return _boosts
+
+
+## Strength bought here and brought with you.
+func muscle() -> int:
+	return level("strength") + int(boosts().strength)
+
+
+## Workers, hired here and brought with you.
+func crew() -> int:
+	return level("crew") + int(boosts().crew)
 
 
 func tool() -> Dictionary:
@@ -31,42 +55,80 @@ func tool() -> Dictionary:
 
 
 func strength() -> int:
-	return Rules.strength(level("strength"), tool())
+	return Rules.strength(muscle(), tool())
 
 
 func damage_to(thing: Dictionary, with := "", wind := 0.0) -> float:
 	var id := with if with != "" else held
-	return Rules.damage(Catalog.tool(id), thing, level("strength"), int(tools.get(id, 0)), wind)
+	return Rules.damage(Catalog.tool(id), thing, muscle(), int(tools.get(id, 0)), wind) * _power()
 
 
 func blocked_by(thing: Dictionary, wind := 0.0) -> String:
-	return Rules.blocked_by(tool(), thing, level("strength"), wind)
+	return Rules.blocked_by(tool(), thing, muscle(), wind)
+
+
+## What boosts do for a hit, against how tough this city is.
+func _power() -> float:
+	return float(boosts().damage) / career.toughness()
+
+
+func swings_per_second() -> float:
+	return Rules.swings_per_second(tool(), level("swing_speed")) * float(boosts().speed)
+
+
+func wind_time() -> float:
+	return Rules.wind_time(tool(), level("swing_speed")) / float(boosts().speed)
+
+
+func hits(wind := 0.0) -> int:
+	return Rules.hits(tool(), level("follow_through"), wind)
+
+
+func pace() -> float:
+	return Rules.pace(level("footwork")) * float(boosts().pace)
+
+
+func clean_chance() -> float:
+	return Rules.clean_chance(level("good_eye"))
+
+
+func chain_max() -> float:
+	return float(boosts().chain_max)
 
 
 func can_lift(thing: Dictionary) -> bool:
-	return Rules.can_lift(tool(), thing, level("strength"))
+	return Rules.can_lift(tool(), thing, muscle())
 
 
 func throw_damage(thrown: Dictionary, thing: Dictionary, with := "") -> float:
 	var id := with if with != "" else held
-	return Rules.throw_damage(Catalog.tool(id), thrown, thing, level("strength"), int(tools.get(id, 0)))
+	return Rules.throw_damage(Catalog.tool(id), thrown, thing, muscle(), int(tools.get(id, 0))) * _power()
 
 
 ## The first tool you own that could break it now, or "".
 func owned_tool_for(thing: Dictionary) -> String:
 	for t: Dictionary in Catalog.tools():
-		if tools.has(t.id) and usable(t) and Rules.blocked_by(t, thing, level("strength")) == "":
+		if tools.has(t.id) and usable(t) and Rules.blocked_by(t, thing, muscle()) == "":
 			return t.id
 	return ""
 
 
 ## What breaking something of this value pays you.
 func worth(value: float, chain := 1.0, clean := false, shot := false) -> float:
-	return Rules.cents(Rules.payout(value, chain, level("salvage_rate"), clean, shot) * Rules.crew_bonus(level("crew")))
+	var up := boosts()
+	return Rules.cents(Rules.payout(value * career.scale(), chain, level("salvage_rate"), clean, shot, float(up.clean_pay))
+			* Rules.crew_bonus(crew()) * Rules.depot_bonus(level("depot")) * float(up.pay))
 
 
 func pay(value: float, chain := 1.0, clean := false, shot := false) -> float:
-	var got := worth(value, chain, clean, shot)
+	return receive(worth(value, chain, clean, shot))
+
+
+## Takes money as it is, with nothing added.
+func receive(got: float) -> float:
+	if not is_finite(got) or got <= 0.0:
+		return 0.0
+	got = Rules.cents(got)
 	# Rounded every time, so odd fractions of a cent never pile up.
 	money = minf(Rules.cents(money + got), MOST)
 	earned = minf(Rules.cents(earned + got), MOST)
@@ -75,15 +137,37 @@ func pay(value: float, chain := 1.0, clean := false, shot := false) -> float:
 
 
 func upgrade_price(id: String) -> float:
-	return Rules.upgrade_price(Catalog.upgrade(id), level(id))
+	return _cost(Rules.upgrade_price(Catalog.upgrade(id), level(id)))
+
+
+func tool_price(id: String) -> float:
+	return _cost(Catalog.tool(id).price)
+
+
+func tune_price(id: String) -> float:
+	return _cost(Rules.tune_price(Catalog.tool(id), int(tools[id])))
+
+
+func permit_price(d: int) -> float:
+	return float(Catalog.district(d).permit) * career.scale()
+
+
+## A price in this city, with what your name takes off.
+func _cost(price: float) -> float:
+	return ceilf(price * career.scale() * float(boosts().price) - 1e-6)
 
 
 func maxed(id: String) -> bool:
 	return level(id) >= int(Catalog.upgrade(id).levels)
 
 
+## Some upgrades turn up with a later district.
+func upgrade_open(id: String) -> bool:
+	return int(Catalog.upgrade(id).district) <= district
+
+
 func buy_upgrade(id: String) -> bool:
-	if maxed(id) or not _spend(upgrade_price(id)):
+	if maxed(id) or not upgrade_open(id) or not _spend(upgrade_price(id)):
 		return false
 	levels[id] = level(id) + 1
 	changed.emit()
@@ -107,7 +191,7 @@ func allow_guns(on: bool) -> void:
 
 
 func buy_permit(d: int) -> bool:
-	if d != district + 1 or not _spend(float(Catalog.district(d).permit)):
+	if d != district + 1 or not _spend(permit_price(d)):
 		return false
 	district = d
 	changed.emit()
@@ -115,7 +199,7 @@ func buy_permit(d: int) -> bool:
 
 
 func buy_tool(id: String) -> bool:
-	if not on_sale(id) or not _spend(Catalog.tool(id).price):
+	if not on_sale(id) or not _spend(tool_price(id)):
 		return false
 	tools[id] = 0
 	held = id
@@ -124,15 +208,38 @@ func buy_tool(id: String) -> bool:
 
 
 func can_tune(id: String) -> bool:
-	return id != "bare_hands" and tools.has(id) and int(tools[id]) < TUNE_UPS
+	return id != "bare_hands" and tools.has(id) and int(tools[id]) < int(boosts().tune_ups)
 
 
 func buy_tune_up(id: String) -> bool:
-	if not can_tune(id) or not _spend(Rules.tune_price(Catalog.tool(id), int(tools[id]))):
+	if not can_tune(id) or not _spend(tune_price(id)):
 		return false
 	tools[id] = int(tools[id]) + 1
 	changed.emit()
 	return true
+
+
+## The tools your name gets you before you've earned a thing.
+func take_start_tools() -> void:
+	for id: String in Catalog.data().start_tools.slice(0, int(boosts().start_tools)):
+		if not tools.has(id):
+			tools[id] = 0
+			held = id
+	changed.emit()
+
+
+## Everything a new city takes away. Your career and the hints you've had stay.
+func start_city() -> void:
+	money = 0.0
+	earned = 0.0
+	levels = {}
+	tools = {"bare_hands": 0}
+	held = "bare_hands"
+	district = 0
+	place = 0
+	broken = {}
+	best_chain = 1.0
+	take_start_tools()
 
 
 func hold(id: String) -> void:
@@ -177,7 +284,7 @@ func from_dict(d: Dictionary) -> void:
 	money = Rules.cents(SaveCodec.number(d, "money", 0.0, 0.0, MOST))
 	earned = Rules.cents(SaveCodec.number(d, "earned", 0.0, 0.0, MOST))
 	played = SaveCodec.number(d, "played", 0.0, 0.0, 1e12)
-	best_chain = SaveCodec.number(d, "best_chain", 1.0, 1.0, Rules.CHAIN_MAX)
+	best_chain = SaveCodec.number(d, "best_chain", 1.0, 1.0, chain_max())
 	levels = {}
 	var had := SaveCodec.dictionary(d, "levels")
 	for u: Dictionary in Catalog.upgrades():
@@ -188,7 +295,7 @@ func from_dict(d: Dictionary) -> void:
 	had = SaveCodec.dictionary(d, "tools")
 	for t: Dictionary in Catalog.tools():
 		if had.has(t.id) and t.id != "bare_hands":
-			tools[t.id] = int(SaveCodec.number(had, t.id, 0, 0, TUNE_UPS))
+			tools[t.id] = int(SaveCodec.number(had, t.id, 0, 0, int(boosts().tune_ups)))
 	held = str(d.get("held", ""))
 	if not tools.has(held):
 		held = "bare_hands"

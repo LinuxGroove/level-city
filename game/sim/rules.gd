@@ -55,13 +55,13 @@ static func wind_time(tool: Dictionary, speed_level: int) -> float:
 	return float(Catalog.data().heavy.wind) / swings_per_second(tool, speed_level)
 
 
-static func payout(value: float, chain: float, salvage_level: int, clean := false, shot := false) -> float:
-	return value * chain * (1.0 + 0.08 * salvage_level) * (CLEAN_PAY if clean else 1.0) \
+static func payout(value: float, chain: float, salvage_level: int, clean := false, shot := false, clean_pay := CLEAN_PAY) -> float:
+	return value * chain * (1.0 + 0.08 * salvage_level) * (clean_pay if clean else 1.0) \
 			* (float(Catalog.data().gun_pay) if shot else 1.0)
 
 
 static func swings_per_second(tool: Dictionary, speed_level: int) -> float:
-	return tool.speed * (1.0 + 0.04 * speed_level)
+	return tool.speed * (1.0 + 0.02 * speed_level)
 
 
 static func hits(tool: Dictionary, follow_level: int, wind := 0.0) -> int:
@@ -69,16 +69,20 @@ static func hits(tool: Dictionary, follow_level: int, wind := 0.0) -> int:
 
 
 static func clean_chance(eye_level: int) -> float:
-	return 0.01 * eye_level
+	return 0.005 * eye_level
 
 
 static func crew_bonus(crew_level: int) -> float:
 	return 1.0 + 0.07 * crew_level
 
 
-## How much faster you get about: each level takes 5% off the time.
+static func depot_bonus(depot_level: int) -> float:
+	return 1.0 + 0.02 * depot_level
+
+
+## How much faster you get about: each level takes 2.5% off the time.
 static func pace(footwork_level: int) -> float:
-	return pow(0.95, -footwork_level)
+	return pow(0.975, -footwork_level)
 
 
 static func upgrade_price(upgrade: Dictionary, level: int) -> float:
@@ -92,34 +96,3 @@ static func tune_price(tool: Dictionary, tune_ups: int) -> float:
 ## To the nearest cent.
 static func cents(v: float) -> float:
 	return roundf(v * 100.0) / 100.0
-
-
-## "$1,234", "$12.3K", "$4.56M", rounded down, so it never says you have more
-## than you do.
-static func money(v: float) -> String:
-	return _short(v, false)
-
-
-## The same rounded up, for prices: if what you have reads as enough, it is.
-static func price(v: float) -> String:
-	return _short(v, true)
-
-
-static func _short(v: float, up: bool) -> String:
-	v = maxf(0.0, v) if is_finite(v) else 0.0
-	v = ceilf(v) if up else floorf(v)
-	if v < 100_000.0:
-		var s := str(int(v))
-		return "$" + (s.left(-3) + "," + s.right(3) if s.length() > 3 else s)
-	const UNITS := [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]]
-	for i in UNITS.size():
-		var unit: float = UNITS[i][0]
-		if v < unit:
-			continue
-		var places := 0 if v >= unit * 100.0 else 1 if v >= unit * 10.0 else 2
-		var step := unit / pow(10, places)    # Whole, so the division is exact enough to round.
-		var n := (ceilf(v / step) if up else floorf(v / step)) * step
-		if i > 0 and n >= UNITS[i - 1][0]:
-			return _short(n, up)
-		return "$%.*f%s" % [places, n / unit, UNITS[i][1]]
-	return "$0"

@@ -75,8 +75,8 @@ func _test_rules() -> void:
 		if not ok or not near(Rules.payout(thing.value, c.chain, int(c.salvage), c.clean, tool.gun), c.payout):
 			wrong += 1
 	check(cases.size() >= 300 and wrong == 0, "%d of %d worked answers differ from the balance script" % [wrong, cases.size()])
-	check(Rules.money(0) == "$0" and Rules.money(1234.9) == "$1,234" and Rules.money(12_345) == "$12,345"
-			and Rules.money(1_250_000) == "$1.25M" and Rules.money(51.3e9) == "$51.3B", "money reads right")
+	check(Num.money(0) == "$0" and Num.money(1234.9) == "$1,234" and Num.money(12_345) == "$12,345"
+			and Num.money(1_250_000) == "$1.25M" and Num.money(51.3e9) == "$51.3B", "money reads right")
 
 
 func _test_everything_can_be_broken() -> void:
@@ -373,24 +373,27 @@ func _test_money() -> void:
 		p.pay(0.1)
 	check(p.money == 1000.0 and p.earned == 1000.0, "ten thousand ten cents are exactly $1,000")
 	p.money = 44.99
-	check(Rules.money(p.money) == "$44" and not p._spend(45.0) and p._spend(44.99) and p.money == 0.0, "a cent short is short")
+	check(Num.money(p.money) == "$44" and not p._spend(45.0) and p._spend(44.99) and p.money == 0.0, "a cent short is short")
 	check(not p._spend(NAN) and not p._spend(-10.0) and p.money == 0.0, "nothing sells for less than nothing")
-	check(Rules.money(259_600) == "$259K" and Rules.price(259_600) == "$260K" and Rules.price(999_950) == "$1.00M" and Rules.money(999_999) == "$999K"
-			and Rules.money(1_150_000) == "$1.15M" and Rules.price(1_150_000) == "$1.15M" and Rules.money(1.5e13) == "$15.0T" and Rules.money(NAN) == "$0", "money rounds down and prices up")
+	check(Num.money(259_600) == "$259K" and Num.price(259_600) == "$260K" and Num.price(999_950) == "$1.00M" and Num.money(999_999) == "$999K"
+			and Num.money(1_150_000) == "$1.15M" and Num.price(1_150_000) == "$1.15M" and Num.money(1.5e13) == "$15.0T" and Num.money(NAN) == "$0", "money rounds down and prices up")
 	var r := RandomNumberGenerator.new()
 	r.seed = 2
 	var tight := true
 	for i in 5000:
 		var v := roundf(pow(10.0, r.randf_range(1, 12)))
-		tight = tight and _amount(Rules.money(v)) <= v and _amount(Rules.price(v)) >= v and _amount(Rules.price(v)) - _amount(Rules.money(v)) <= v * 0.011 + 1.0
+		tight = tight and _amount(Num.money(v)) <= v and _amount(Num.price(v)) >= v and _amount(Num.price(v)) - _amount(Num.money(v)) <= v * 0.011 + 1.0
 	check(tight, "whatever the amount")
 	p.levels = {"crew": 8, "salvage_rate": 28}
 	check(p.worth(100.0) == p.pay(100.0), "the tag says what you're paid")
 
 
 func _amount(text: String) -> float:
-	var by: float = {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}.get(text.right(1), 1.0)
-	return roundf(float(text.replace("$", "").replace(",", "").rstrip("KMBT")) * by)
+	text = text.trim_prefix("$").replace(",", "")
+	for i in range(Num.NAMES.size() - 1, -1, -1):
+		if text.ends_with(Num.NAMES[i]):
+			return float(text.trim_suffix(Num.NAMES[i])) * pow(1000.0, i + 1)
+	return float(text)
 
 
 func _test_guns_can_be_turned_off() -> void:
@@ -983,4 +986,298 @@ func _test_numbers_run_out() -> void:
 		fx.chips(Vector3.ZERO, ["metal", "soft", "nothing"][i % 3])
 	check(fx.get_child_count() == before, "a thousand numbers use the same few labels")
 	fx.queue_free()
+	await _frames(2)
+
+
+# --- What lasts, and what doesn't -----------------------------------------------
+
+func _all_down(share := 1.0) -> void:
+	Game.progress.district = Catalog.BUILT - 1
+	for d in Catalog.BUILT:
+		var lots := Game.city.in_district(d)
+		for l in lots.slice(0, ceili(lots.size() * share)):
+			l.down = true
+
+
+func _test_boosts_add_up() -> void:
+	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/boost_cases.json"))
+	var wrong := 0
+	for c: Dictionary in cases:
+		var awards := {}
+		for a: String in c.awards:
+			awards[a] = true
+		var got := Boosts.of(c.levels, awards, c.perks, c.surge)
+		for k: String in c.boosts:
+			wrong += 0 if near(got[k], c.boosts[k]) else 1
+		var career := Career.new()
+		career.city = int(c.city)
+		wrong += 0 if career.points_for(c.done) == int(c.points) else 1
+	check(cases.size() >= 80 and wrong == 0, "%d boosts differ from the balance script" % wrong)
+	check(int(Catalog.data().built) == Catalog.BUILT and Catalog.data().not_yet == Catalog.NOT_YET, "and it plays the districts the game has")
+	for list: Array in [Catalog.awards(), Catalog.perks(), Catalog.upgrades()]:
+		for row: Dictionary in list:
+			for k: String in row.get("gives", row.get("mark", {})):
+				check(Catalog.data().boosts.has(k), "%s gives a boost there is" % row.name)
+	check(Catalog.awards().all(func(a): return a.stat in Career.STATS), "and every award counts something that's counted")
+
+
+func _test_marks() -> void:
+	var p := Game.progress
+	var plate := Catalog.thing("dinner_plate")
+	p.levels["strength"] = 9
+	var before := p.damage_to(plate)
+	p.levels["strength"] = 10
+	check(p.damage_to(plate) > before * 1.09 * 1.19, "the tenth level of Strength does more than the ninth")
+	p.levels = {"salvage_rate": 7}
+	check(near(p.worth(100.0), Rules.cents(156.0 * 1.12)), "and so does the seventh of Salvage")
+	check(not p.upgrade_open("depot") and not p.buy_upgrade("depot"), "the depot waits for Market Row")
+
+
+func _test_awards() -> void:
+	var got: Array[String] = []
+	Game.awarded.connect(func(a: Dictionary): got.append(a.id))
+	var lot := Game.city.lots[0]
+	for i in 25:
+		Game.session.break_thing(lot, i)
+	check(got.count("first_crumbs") == 1 and Game.progress.boosts().pay > 1.01, "the 25th thing earns an award, once")
+	var worth := Game.progress.worth(1000.0)
+	var s: Session = SaveCodec.from_text(SaveCodec.to_text(Game.session, 1.0)).session
+	check(s.career.awards.has("first_crumbs") and s.progress.worth(1000.0) == worth, "and it's still there after a load")
+	Game.session.break_thing(lot, 3)
+	check(Game.session.career.stat("things") == 25.0, "the same thing doesn't count twice")
+
+
+func _test_surge() -> void:
+	var s := Game.session
+	s.rng.seed = 4
+	var lot := Game.city.lots[0]
+	var n := 0
+	while not s.surge.on() and n < 100:
+		s.break_thing(lot, n)
+		n += 1
+	check(n > 40 and n < 50, "a surge comes after 25 breaks with the chain full (%d in all)" % n)
+	check(s.surge.on() and s.progress.surging and s.surge.filled == 0, "and empties the meter")
+	var during := s.progress.worth(100.0)
+	s.break_thing(lot, n)
+	check(s.surge.filled == 0, "which can't fill during one")
+	s.away(500.0)
+	check(s.surge.on(), "being away doesn't use it up")
+	s.tick(19.9)
+	check(s.surge.on(), "it lasts twenty seconds")
+	s.tick(0.2)
+	check(not s.surge.on() and near(during, s.progress.worth(100.0) * 2.0), "and pays double while it does")
+	check(s.career.stat("surges") == 1.0, "it's counted")
+
+
+func _test_rush_jobs() -> void:
+	var s := Game.session
+	s.rng.seed = 5
+	var offered: Array[Dictionary] = []
+	var over: Array[bool] = []
+	Game.job_offered.connect(func(j: Dictionary): offered.append(j))
+	Game.job_over.connect(func(_j: Dictionary, won: bool): over.append(won))
+	s.tick(10_000.0)
+	check(offered.is_empty(), "nobody rings if you're not working")
+	s.career.stats["things"] = 100.0
+	for j in s.possible_jobs():
+		check(j.id != "building", "you're not asked for a building you can't bring down")
+		if j.id == "material":
+			check(Game.city.in_district(0).any(func(l: Lot): return l.counts.keys().any(func(id: String):
+					return Catalog.thing(id).material == j.material and s.progress.owned_tool_for(Catalog.thing(id)) != "")), "or for %s you can't break" % j.material)
+	var i := 0
+	while offered.is_empty() and i < 200:
+		s.break_thing(Game.city.lots[2], i % 60)
+		s.surge.count(Catalog.thing("mug"), 0.0, false)
+		s.tick(5.0)
+		i += 1
+	check(offered.size() == 1, "Dot rings while you work")
+	s.surge.stop()
+	s.surge.offer({"id": "material", "material": "ceramic", "count": 3, "seconds": 30.0})
+	var money := s.progress.money
+	s.surge.count(Catalog.thing("wine_glass"), 50.0, false)
+	for k in 3:
+		s.surge.count(Catalog.thing("mug"), 100.0, false)
+	check(over == [true] and near(s.progress.money, money + 150.0) and s.surge.on(), "a job done pays half as much again, and starts a surge: %s, %s" % [over, s.progress.money - money])
+	s.surge.stop()
+	s.surge.offer({"id": "things", "count": 3, "seconds": 30.0})
+	s.tick(31.0)
+	check(over == [true, false] and not s.surge.on(), "one that runs out pays nothing")
+
+
+## One long tick and many short ones have to come to the same.
+func _test_time_in_any_size_of_step() -> void:
+	var ends: Array[String] = []
+	for step: float in [0.016, 0.25, 40.0]:
+		var s := Session.new()
+		s.rng.seed = 6
+		var lot := s.city.lots[0]
+		for i in 60:
+			s.break_thing(lot, i)
+		var props := Structure.new(lot)
+		for i in props.needed():
+			s.break_panel(lot, props.supports[i])
+		var t := 0.0
+		while t < 40.0 - 1e-6:
+			s.tick(minf(step, 40.0 - t))
+			t += minf(step, 40.0 - t)
+		ends.append("%.2f %s %.1f" % [s.progress.money, s.surge.on(), lot.cleared_at])
+	check(ends[0] == ends[1] and ends[1] == ends[2], "a building that falls during a surge pays the same however time is cut up: %s" % [ends])
+
+
+func _test_signing_for_another_city() -> void:
+	var s := Game.session
+	check(not s.can_sign() and s.sign_contract() == 0 and s.career.city == 1, "you can't leave a city that's standing")
+	_all_down(0.55)
+	check(s.can_sign(), "half the last district is enough")
+	var early := s.points_now()
+	_all_down()
+	check(s.points_now() == 12 and early >= 5 and early < 12, "and finishing it is worth more (%d, then %d)" % [early, s.points_now()])
+	var p := s.progress
+	p.money = 5e6
+	p.levels = {"strength": 12, "crew": 3}
+	p.tools["axe"] = 2
+	p.notes["opening"] = true
+	s.break_thing(Game.city.lots[0], 0)
+	var awards := s.career.awards.size()
+	var old := Game.city.lots[1]
+	check(Game.sign_contract() == 12 and Game.sign_contract() == 0, "it pays once")
+	check(p.money == 0.0 and p.levels.is_empty() and p.tools == {"bare_hands": 0} and p.district == 0 and p.place == 0, "money, upgrades and tools stay behind")
+	check(s.career.points == 12 and s.career.city == 2 and s.career.awards.size() >= awards and p.notes.has("opening"), "your name and awards don't")
+	old.down = false
+	check(s.break_thing(old, 0).paid == 0.0 and p.money == 0.0, "the old one doesn't pay any more")
+	check(s.city.standing() == 334 and s.city.lots[0].get_plan().things.size() > 0, "the next city is whole")
+	check(p.permit_price(1) == 200_000.0 and near(p.tool_price("work_gloves"), 750.0), "and charges five times as much")
+	var same := City.new(1).lots[0].get_plan().things
+	check(s.city.lots[0].plan.things.hash() != same.hash(), "with everything somewhere else")
+	var back: Session = SaveCodec.from_text(SaveCodec.to_text(s, 2.0)).session
+	check(back.career.city == 2 and back.city.lots[0].get_plan().things.hash() == s.city.lots[0].plan.things.hash(), "and it's the same city after a load")
+	check(SaveCodec.to_text(back, 2.0) == SaveCodec.to_text(s, 2.0), "to the letter")
+
+
+func _test_perks() -> void:
+	var s := Game.session
+	s.career.points = 30
+	check(not s.buy_perk("old_muscle") and not s.buy_perk("nothing"), "a perk needs the one before it")
+	check(s.buy_perk("own_gloves") and s.progress.held == "work_gloves" and s.career.points == 29, "gloves come at once")
+	var price := s.progress.upgrade_price("strength")
+	check(s.buy_perk("old_muscle") and s.progress.strength() == 5 and s.progress.upgrade_price("strength") == price, "strength you brought doesn't make the next level dearer")
+	var props := Structure.new(Game.city.lots[0])
+	var whole := props.needed()
+	var each := props.panel_integrity()
+	s.buy_perk("read_the_walls")
+	s.buy_perk("read_the_walls")
+	check(props.needed() < whole and near(props.panel_integrity(), each), "fewer walls have to go, no tougher than they were")
+	var seen := [""]
+	for p: Dictionary in Catalog.perks():
+		check(p.needs in seen, "%s comes after what it needs" % p.name)
+		seen.append(p.id)
+	s.career.points = 9999
+	for p: Dictionary in Catalog.perks():
+		for i in 12:
+			s.buy_perk(p.id)
+	check(Catalog.perks().all(func(p): return p.id == "seasoned" or s.career.perk_maxed(p.id)), "every perk can be had")
+	check(not s.career.perk_maxed("seasoned") and s.career.perk_cost("seasoned") == 15, "and Seasoned has no end")
+	s.progress.tools["axe"] = 4
+	check(s.progress.can_tune("axe"), "a fifth tune-up fits")
+	s.progress.money = 1e9
+	check(s.progress.buy_tune_up("axe") and not s.progress.can_tune("axe"), "and not a sixth")
+	var back: Session = SaveCodec.from_text(SaveCodec.to_text(s, 2.0)).session
+	check(back.progress.tools["axe"] == 5 and back.career.perks == s.career.perks, "all of it is saved")
+
+
+## However far you go, prices, pay and toughness stay numbers, and what a point
+## of reputation buys keeps up.
+func _test_the_thousandth_city() -> void:
+	var c := Career.new()
+	for a: Dictionary in Catalog.awards():
+		c.awards[a.id] = true
+	var easier := true
+	var last := 0.0
+	for n in range(1, 1001):
+		c.city = n
+		while c.can_buy_perk("good_name") or c.can_buy_perk("old_hands") or c.can_buy_perk("second_wind") or c.can_buy_perk("seasoned"):
+			for id: String in ["good_name", "old_hands", "second_wind", "seasoned"]:
+				c.buy_perk(id)
+		var power: float = Boosts.of({}, c.awards, c.perks).damage / c.toughness()
+		if n % 100 == 0:
+			easier = easier and power > 1.0 and power >= last * 0.95
+			last = power
+		c.points += c.points_for([1.0, 1.0])
+	check(easier, "a tireless traveller is never left behind")
+	var p := Progress.new()
+	p.career.city = 1000
+	p.pay(1e6)
+	check(is_finite(p.money) and p.money > 1e60 and p.money < Progress.MOST and p.buy_upgrade("strength"), "money still works in city 1,000")
+	check(Num.money(p.money).length() < 12, "and still fits: %s" % Num.money(p.money))
+
+
+func _test_careers_full_of_nonsense() -> void:
+	var c := Career.new()
+	c.from_dict({"city": 1e99, "points": -4, "perks": {"seasoned": 5, "own_gloves": 77, "wings": 1}, "awards": ["one_down", 4, "moon"], "stats": {"things": INF, "earned": "x", "jobs": 3, "luck": 7}})
+	check(c.city == Career.CITIES_MOST and c.points == 0 and c.perks == {"own_gloves": 3} and c.awards == {"one_down": true} and c.stats == {"jobs": 3.0}, "a career is put right as well")
+
+
+func _test_version_two_saves() -> void:
+	var old := {"version": 2, "saved_at": 5.0, "clock": 900.0, "progress": {"money": 10.0, "earned": 200000.0, "levels": {"swing_speed": 3.0, "footwork": 12.0, "good_eye": 2.0, "strength": 9.0},
+		"tools": {"bare_hands": 0.0}, "best_chain": 2.0, "broken": {"mug": 300.0, "rowhouse": 2.0}}, "city": {}}
+	var s: Session = SaveCodec.from_text(JSON.stringify(old)).session
+	check(s.progress.levels == {"strength": 9, "swing_speed": 6, "footwork": 24, "good_eye": 4}, "split upgrades keep what they were worth")
+	check(near(Rules.swings_per_second(Catalog.tool("bare_hands"), 6), 1.6 * 1.12), "to the same speed")
+	check(s.career.stat("things") == 300.0 and s.career.stat("buildings") == 2.0 and s.career.awards.has("one_down") and s.career.awards.has("six_figures"), "and what you'd done counts")
+	check(s.career.city == 1 and s.career.points == 0, "in the first city")
+
+
+func _test_numbers_read_right() -> void:
+	for row: Array in [[0, "$0"], [999, "$999"], [99_999, "$99,999"], [100_000, "$100K"], [1_234_567, "$1.23M"], [12_345_678, "$12.3M"], [1e15, "$1.00Qa"], [1.15e18, "$1.15Qi"],
+			[2.5e21, "$2.50Sx"], [9.99e35, "$999Dc"], [1e36, "$1.00e36"], [4.56e60, "$4.56e60"]]:
+		check(Num.money(row[0]) == row[1], "%s reads %s, not %s" % [row[0], row[1], Num.money(row[0])])
+	check(Num.price(999.5e12) == "$1.00Qa" and Num.price(999.9e33) == "$1.00e36" and Num.count(4307) == "4,307" and Num.plain(1.8) == "1.8" and Num.plain(24.0) == "24", "at the edges as well")
+	LGSettings.set_value("play", "numbers", Num.SCIENTIFIC)
+	check(Num.money(1_234_567) == "$1.23e6" and Num.price(1_234_567) == "$1.24e6" and Num.price(9.999e8) == "$1.00e9" and Num.money(1234) == "$1,234", "scientific when you ask for it")
+	LGSettings.set_value("play", "numbers", Num.SHORT)
+	check(Num.money(1e6) == "$1.00M", "and back")
+	var r := RandomNumberGenerator.new()
+	r.seed = 3
+	var fair := true
+	for i in 3000:
+		var v := pow(10.0, r.randf_range(5, 70))
+		for style: String in [Num.SHORT, Num.SCIENTIFIC]:
+			Num.style = style
+			fair = fair and _amount(Num.money(v)) <= v * 1.000001 and _amount(Num.price(v)) >= v * 0.999999 and _amount(Num.price(v)) <= v * 1.011
+	Num.style = Num.SHORT
+	check(fair, "money rounds down and prices up at any size, either way")
+
+
+func _test_other_cities_are_sound() -> void:
+	for number: int in [2, 3, 9]:
+		var city := City.new(number)
+		var bad := 0
+		for l: Lot in city.in_district(0).slice(0, 25) + city.in_district(1).slice(0, 25):
+			var n := 0
+			for id: String in l.counts:
+				n += l.counts[id]
+			bad += 0 if l.get_plan().things.size() == n else 1
+		check(bad == 0, "%d buildings in city %d are missing things" % [bad, number])
+
+
+func _test_the_new_pages() -> void:
+	var site := await _site()
+	_all_down(0.6)
+	Game.session.career.points = 10
+	site.open_clipboard("name")
+	await get_tree().process_frame
+	var b: Button = site.clipboard._list.find_child("own_gloves", true, false)
+	check(b != null and not b.disabled, "a perk can be bought")
+	b.pressed.emit()
+	await get_tree().process_frame
+	check(Game.session.career.perk("own_gloves") == 1 and Game.progress.held == "work_gloves", "with a press")
+	for page: String in ["awards", "sign"]:
+		site.open_clipboard(page)
+		await get_tree().process_frame
+		check(site.clipboard._list.find_children("*", "Label", true, false).size() > 4, "the %s page has something on it" % page)
+	Game.session.surge.offer({"id": "things", "count": 3, "seconds": 30.0})
+	Game.session.surge.begin(5.0)
+	await _frames(3)
+	check(site.hud._surge._job_plate.visible and site.hud._surge._surge_plate.visible, "the surge and the job are on the screen")
+	site.queue_free()
 	await _frames(2)

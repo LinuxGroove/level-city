@@ -12,6 +12,7 @@ static var _data := {}
 static var _things := {}
 static var _tools := {}
 static var _upgrades := {}
+static var _perks := {}
 
 
 static func data() -> Dictionary:
@@ -23,6 +24,8 @@ static func data() -> Dictionary:
 			_tools[t.id] = t
 		for u: Dictionary in _data.upgrades:
 			_upgrades[u.id] = u
+		for p: Dictionary in _data.perks:
+			_perks[p.id] = p
 	return _data
 
 
@@ -48,6 +51,19 @@ static func tools() -> Array:
 
 static func upgrades() -> Array:
 	return data().upgrades
+
+
+static func perk(id: String) -> Dictionary:
+	data()
+	return _perks.get(id, {})
+
+
+static func perks() -> Array:
+	return data().perks
+
+
+static func awards() -> Array:
+	return data().awards
 
 
 static func district(i: int) -> Dictionary:
