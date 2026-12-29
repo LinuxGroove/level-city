@@ -6,13 +6,17 @@ A first person incremental game in Godot 4.7.2 (GDScript, Forward+, Jolt). It fo
 
 - `data/`: written by `tools/export_data.py` from `tools/balance.py`. Never edit the JSON by hand. Change the numbers in `balance.py`, run it (its bot has to finish the city), then export.
 - `game/sim/`: the whole game as plain objects with no nodes: `Catalog`, `Rules` (the one damage and payout formula), `Progress` (you), `City`, `Lot`, `HousePlan` and `ShopPlan` (where everything in a building goes) and `Structure` (what holds it up). Anything that decides something belongs here.
-- `game/game.gd`: the autoload `Game`: the city and progress being played, the chain, and saves.
+- `game/sim/session.gd`: one game in progress, and the only thing that moves it on. `tick(seconds)` for time played, `away(seconds)` for time that passed without you, `break_thing`/`break_panel` for what you did. It answers in signals.
+- `game/save/`: `SaveCodec` (a `Session` to text and back, versions, the copied string), `SaveStore` (which copy to read, older copies, never losing one it can't read) and `SaveShelf`/`BrowserShelf` (files, or `localStorage` in a browser).
+- `game/game.gd`: the autoload `Game` joins the `Session` to the engine: real time in, autosaves out, signals passed on.
 - `game/world/`: shows the sim. `Site` runs a district (`Progress.place`), `Street` builds the place, `House` turns a `Lot` into nodes while you're near and one merged mesh when you're not, `Debris` is a fixed pool of bodies, `Thrown` is a thing in the air, `Mats` holds every material by the name the models use.
 - `game/player/`, `game/ui/`: you, and the screens.
 - `addons/linuxgroove/`: the shared add-on. Don't change it here alone: a fix goes to the other games too.
 
 ## Rules of the house
 
+- `game/sim/` uses no nodes, settings or clock of its own. Screens and `game/world/` ask the `Session` to change things and listen to `Game`'s signals, never to `Game.progress` or `Game.session` directly: a load replaces both.
+- To change what's saved, raise `SaveCodec.VERSION`, add a step to `_migrate` and a test with an old save. Loading must cope with any text at all.
 - Nothing respawns. Every change to the city goes in a `Lot`, so it's in the save.
 - The game's name is in `GameConfig.TITLE` and `project.godot` only.
 - Comfort settings (bob, shake) stay off by default.

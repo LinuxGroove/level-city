@@ -177,13 +177,13 @@ func _test_heavy_and_throw_rules() -> void:
 func _test_permit() -> void:
 	var p := Game.progress
 	p.money = 1e6
-	check(not Game.permit_open() and not Game.buy_permit() and not p.on_sale("pistol"), "Market Row is shut to begin with")
+	check(not Game.session.permit_open() and not Game.session.buy_permit() and not p.on_sale("pistol"), "Market Row is shut to begin with")
 	for l in Game.city.in_district(0).slice(0, 32):
 		l.down = true
-	check(Game.permit_open() and Game.buy_permit(), "half of Maple Court opens it")
+	check(Game.session.permit_open() and Game.session.buy_permit(), "half of Maple Court opens it")
 	check(is_equal_approx(p.money, 1e6 - 40000.0) and p.district == 1 and p.place == 0, "for $40,000")
 	check(p.on_sale("pistol") and not p.on_sale("angle_grinder"), "and the van gets the guns in")
-	check(not Game.buy_permit(), "there's nothing past it yet")
+	check(not Game.session.buy_permit(), "there's nothing past it yet")
 	LGSettings.set_value("play", "guns", false)
 	check(not p.on_sale("pistol") and not p.on_sale("shotgun"), "guns off takes them out of the shop")
 	p.tools["pistol"] = 0
@@ -206,17 +206,204 @@ func _test_structure() -> void:
 
 func _test_saves() -> void:
 	var lot := Game.city.lots[3]
-	Game.progress.money = 1234.5
+	Game.progress.money = 1234.56
 	Game.progress.levels["strength"] = 7
-	Game.broke(lot, 4)
+	Game.session.tick(100.0)
+	Game.session.break_thing(lot, 4)
 	lot.walls_gone[2] = true
 	Game.city.lots[9].down = true
 	Game.city.lots[9].cleared_at = 12.0
-	var was: Dictionary = JSON.parse_string(JSON.stringify(Game.snapshot()))
-	check(Game.restore(was), "a save loads")
-	check(JSON.parse_string(JSON.stringify(Game.snapshot())) == was, "and is the same afterwards")
-	check(Game.city.lots[3].gone.has(4) and Game.city.lots[9].down and Game.progress.level("strength") == 7, "with everything in it")
-	check(not Game.restore({"version": 99}), "a save from the future is refused")
+	var text := SaveCodec.to_text(Game.session, 50.0)
+	var got := SaveCodec.from_text(text)
+	check(got.has("session") and got.saved_at == 50.0, "a save loads")
+	var s: Session = got.session
+	check(SaveCodec.to_text(s, 50.0) == text, "and is the same afterwards, to the letter")
+	check(s.city.lots[3].gone.has(4) and s.city.lots[9].down and s.progress.level("strength") == 7, "with everything in it")
+	var code := SaveCodec.to_code(Game.session, 50.0)
+	got = SaveCodec.from_code("  " + code.insert(40, "\r\n") + "\n")
+	check(got.has("session") and SaveCodec.to_text(got.session, 50.0) == text, "a copied string is the same save, folded lines and all")
+	for bad: String in ["", "hello", code.left(-6), code.replace("-", "+"), code.left(60) + "A" + code.substr(61) + "AAAA", "LEVELBEST-00000000-AAAA", "LEVELBEST-x-!!!!"]:
+		check(SaveCodec.from_code(bad).get("error") == SaveCodec.BROKEN, "a damaged string is refused")
+	check(SaveCodec.from_text('{"version": 99}').error == SaveCodec.NEWER, "a save from the future is refused as that")
+
+
+## Saves from the first builds, which had no clock.
+func _test_old_saves() -> void:
+	var old := {"version": 1, "progress": {"money": 45.0000001, "earned": 60.0, "played": 500.0, "levels": {"strength": 3.0}, "tools": {"bare_hands": 0.0, "axe": 1.0},
+		"held": "axe", "district": 0.0, "place": 0.0, "broken": {"mug": 4.0}, "best_chain": 1.5, "notes": {"opening": true, "threw": 2.0}},
+		"city": {"3": {"gone": [1.0, 4.0], "walls": [2.0], "glass": [], "down": false, "cleared": -1.0}, "5": {"gone": [], "walls": [], "glass": [], "down": true, "cleared": 200.0}}}
+	var got := SaveCodec.from_text(JSON.stringify(old))
+	check(got.has("session") and got.saved_at == 0.0, "a version 1 save loads")
+	var s: Session = got.session
+	check(s.clock == 500.0 and s.city.lots[5].cleared_at == 200.0, "gardens keep their age")
+	check(s.progress.money == 45.0 and s.progress.held == "axe" and s.progress.tools["axe"] == 1 and s.progress.notes == {"opening": true, "threw": 2}, "and you keep what you had")
+
+
+## Edited and damaged saves: whatever is in one, the game that comes out is sound.
+func _test_saves_full_of_nonsense() -> void:
+	var s := Session.from_dict({"clock": -5, "progress": {"money": 1e300, "levels": {"strength": 9999, "crew": -3, "flying": 2}, "tools": {"axe": 77, "lightsabre": 1},
+		"held": "lightsabre", "district": 40, "place": 9, "best_chain": 1e9, "broken": [], "notes": {"x": []}},
+		"city": {"0": {"gone": [0, -1, 1e9, "a", null], "walls": 5, "down": "yes"}, "9999": {"down": true}, "x": 3, "1": {"down": true, "cleared": 1e11}, "300": {"down": true}}})
+	var p := s.progress
+	check(s.clock == 0.0 and p.money == Progress.MOST and p.levels == {"strength": 40} and p.tools == {"bare_hands": 0, "axe": 4} and p.held == "bare_hands", "numbers are kept in range and unknown things dropped")
+	check(p.district == Catalog.BUILT - 1 and p.place == p.district and p.best_chain == Rules.CHAIN_MAX, "and so are places")
+	check(s.city.lots[0].gone == {0: true} and s.city.lots[0].walls_gone.is_empty() and not s.city.lots[0].down, "and what's broken")
+	check(s.city.lots[1].cleared_at == 0.0 and not s.city.lots[300].down, "nothing is down in the future, or in a district that isn't built")
+	var good := SaveCodec.to_text(Game.session, 9.0)
+	var r := RandomNumberGenerator.new()
+	r.seed = 1
+	var sound := true
+	for i in 300:
+		var at := r.randi() % good.length()
+		var got := SaveCodec.from_text(good.left(at) + "0123456789{}[],:\"-e"[r.randi() % 19] + good.substr(at + 1 + r.randi() % 3))
+		sound = sound and (got.has("error") or is_finite(got.session.progress.money))
+	check(sound, "300 saves with a slip of the pen are read or refused")
+
+
+func _store(name: String) -> SaveStore:
+	var dir := "user://test_%s" % name
+	DirAccess.make_dir_recursive_absolute(dir)
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(f))
+	return SaveStore.new(SaveShelf.new(dir))
+
+
+func _test_the_shelf() -> void:
+	var st := _store("shelf")
+	var s := Session.new()
+	check(st.load().found == SaveStore.NOTHING, "an empty shelf has nothing on it")
+	s.progress.money = 1.0
+	st.save(s, 100.0, 0.0)
+	s.progress.money = 2.0
+	st.save(s, 200.0, 10.0)
+	check(st.load().session.progress.money == 2.0 and st.load().found == SaveStore.FINE, "the newest save is the one that loads")
+	s.progress.money = 3.0
+	for i in 5:
+		st.save(s, 300.0 + i, 20.0 + i)
+	check(SaveCodec.from_text(st.shelf.read(SaveStore.OLDER[0])).session.progress.money == 1.0, "quick autosaves don't push the older copies out")
+	st.shelf.write(SaveStore.SAVE, "{\"half a sa")
+	var got := st.load()
+	check(got.found == SaveStore.OLDER_COPY and got.session.progress.money == 1.0, "a broken save falls back to a copy")
+	check(st.shelf.read("save.json.broken") == "{\"half a sa", "and is kept")
+	st.save(s, 400.0, 1000.0)
+	check(SaveCodec.from_text(st.shelf.read(SaveStore.OLDER[0])).has("session"), "a broken save never replaces a good copy")
+	st.shelf.write(SaveStore.SAVE, '{"version": 99, "progress": {"money": 7}}')
+	check(st.load().found == SaveCodec.NEWER and st.shelf.read("save.json.newer") != "", "a newer game's save is kept, and not passed over")
+	check(not SaveStore.new(SaveShelf.new("user://no/such/place")).save(s, 1.0, 1.0), "a save that can't be written says so")
+
+
+## Loading, starting again and going back, through Game.
+func _test_changing_cities() -> void:
+	Game.store = _store("game")
+	Game.saving = true
+	var heard := [0]
+	Game.progress_changed.connect(func(): heard[0] += 1)
+	Game.progress.money = 50.0
+	Game.save_game()
+	var code := Game.export_code()
+	Game.start_again()
+	Game.save_game()
+	check(Game.progress.money == 0.0 and Game.can_go_back(), "starting again starts from nothing")
+	check(Game.go_back() and Game.progress.money == 50.0, "and can be taken back")
+	Game.start_again()
+	check(Game.import_code("junk") != "" and Game.progress.money == 0.0, "a bad string changes nothing")
+	check(Game.import_code(code) == "" and Game.progress.money == 50.0 and Game.load_game() == SaveStore.FINE and Game.progress.money == 50.0, "a good one loads, and is saved")
+	heard[0] = 0
+	Game.progress.pay(5.0)
+	check(heard[0] == 1, "screens that were listening still are")
+	Game.saving = false
+	Game.store = null
+
+
+## The same time in one step or many comes to the same thing.
+func _test_time() -> void:
+	var ends := []
+	for steps: int in [1, 7, 60, 1200]:
+		var s := Session.new()
+		var lot := s.city.lots[0]
+		var props := Structure.new(lot)
+		var warned := [0]
+		s.warned.connect(func(_l, _s): warned[0] += 1)
+		for i in props.needed():
+			s.break_panel(lot, props.supports[i])
+		check(warned[0] == 1 and s.is_falling(lot) and not lot.down, "the last wall starts the countdown")
+		for i in steps:
+			s.tick(20.0 / steps)
+		check(lot.down and s.chain == 1.0 and near(lot.cleared_at, Session.COUNTDOWN), "it's down on time, and the chain's over, in %d steps" % steps)
+		ends.append([s.progress.money, roundf(s.clock * 1000.0), roundf(s.progress.played * 1000.0)])
+	check(ends.all(func(e): return e == ends[0]), "however many steps it took")
+	var s := Session.new()
+	for bad: float in [NAN, INF, -INF, -5.0, 0.0]:
+		s.tick(bad)
+		check(s.away(bad) == 0.0, "time that isn't time is ignored")
+	check(s.clock == 0.0, "all of it")
+	for i in 40:
+		s.break_thing(s.city.lots[0], i)
+	check(s.chain == 2.0 and s.progress.best_chain == 2.0, "the chain tops out at exactly 2")
+	var was := s.progress.money
+	check(s.break_thing(s.city.lots[0], 0).paid == 0.0 and s.progress.money == was, "nothing pays twice")
+	var chain_left := s.chain_left
+	check(s.away(3600.0) == 3600.0 and s.clock == 3600.0 and s.progress.played == 0.0, "time away moves the city's clock")
+	check(s.chain_left == chain_left and s.progress.money == was, "but nothing else")
+	check(s.away(1e9) == Session.AWAY_MOST, "eight hours of it at most")
+	var now := Game._now()
+	Game._seen = now - 100.0
+	Game._catch_up(now, 0.02)
+	check(near(Game.session.clock, 99.98), "a gap no frame covers is time away")
+	Game._catch_up(now - 5000.0)
+	Game._catch_up(now - 4999.0, 0.016)
+	check(near(Game.session.clock, 99.98), "a clock set back, or a slow frame, is not")
+
+
+## A save made while a house was creaking brings it down when it loads.
+func _test_saved_while_falling() -> void:
+	var lot := Game.city.lots[0]
+	var props := Structure.new(lot)
+	Game.session.tick(1000.0)
+	for i in props.needed():
+		Game.session.break_panel(lot, props.supports[i])
+	var s: Session = SaveCodec.from_text(SaveCodec.to_text(Game.session, 1.0)).session
+	check(s.city.lots[0].down and s.progress.money > 0.0 and s.city.lots[0].cleared_at == 1000.0, "it's down, paid for, and rubble")
+	check(Garden.stage(s.clock - s.city.lots[0].cleared_at) == 0.0, "with nothing growing yet")
+
+
+func _test_money() -> void:
+	var p := Progress.new()
+	for i in 10_000:
+		p.pay(0.1)
+	check(p.money == 1000.0 and p.earned == 1000.0, "ten thousand ten cents are exactly $1,000")
+	p.money = 44.99
+	check(Rules.money(p.money) == "$44" and not p._spend(45.0) and p._spend(44.99) and p.money == 0.0, "a cent short is short")
+	check(not p._spend(NAN) and not p._spend(-10.0) and p.money == 0.0, "nothing sells for less than nothing")
+	check(Rules.money(259_600) == "$259K" and Rules.price(259_600) == "$260K" and Rules.price(999_950) == "$1.00M" and Rules.money(999_999) == "$999K"
+			and Rules.money(1_150_000) == "$1.15M" and Rules.price(1_150_000) == "$1.15M" and Rules.money(1.5e13) == "$15.0T" and Rules.money(NAN) == "$0", "money rounds down and prices up")
+	var r := RandomNumberGenerator.new()
+	r.seed = 2
+	var tight := true
+	for i in 5000:
+		var v := roundf(pow(10.0, r.randf_range(1, 12)))
+		tight = tight and _amount(Rules.money(v)) <= v and _amount(Rules.price(v)) >= v and _amount(Rules.price(v)) - _amount(Rules.money(v)) <= v * 0.011 + 1.0
+	check(tight, "whatever the amount")
+	p.levels = {"crew": 8, "salvage_rate": 28}
+	check(p.worth(100.0) == p.pay(100.0), "the tag says what you're paid")
+
+
+func _amount(text: String) -> float:
+	var by: float = {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}.get(text.right(1), 1.0)
+	return roundf(float(text.replace("$", "").replace(",", "").rstrip("KMBT")) * by)
+
+
+func _test_guns_can_be_turned_off() -> void:
+	var p := Game.progress
+	p.tools["pistol"] = 0
+	p.hold("pistol")
+	p.allow_guns(false)
+	check(p.held == "bare_hands" and "pistol" not in p.rack(), "it's out of your hands and off the rack")
+	p.hold("pistol")
+	check(p.held == "bare_hands", "and can't be picked up")
+	p.allow_guns(true)
+	p.hold("pistol")
+	check(p.held == "pistol", "until they're back")
 
 
 ## A tireless player with no legs: breaks whatever pays best, buys whatever is
@@ -249,10 +436,10 @@ func _test_maple_court_can_be_cleared() -> void:
 							/ Rules.swings_per_second(Catalog.tool(ram), p.level("swing_speed"))) + 30.0
 				if best >= 0 and (ram == "" or lot.building.value / fell < rate):
 					time += Catalog.thing(lot.plan.things[best].id).value / rate
-					Game.broke(lot, best)
+					Game.session.break_thing(lot, best)
 				elif ram != "":
 					time += fell
-					Game.collapsed(lot)
+					Game.session._collapse(lot, 0.0)
 					if first_house == 0.0:
 						first_house = time
 				else:
@@ -436,7 +623,7 @@ func _test_a_shop_comes_down() -> void:
 	h.open()
 	for i: int in h.structure.supports.slice(0, h.structure.needed()):
 		h.take_out(i)
-	await _frames(int(60 * (House.COUNTDOWN + 2.5)))
+	await _frames(int(60 * (Session.COUNTDOWN + 2.5)))
 	check(h.lot.down and not h._far_mesh.visible and not h._far_out.visible, "a shop comes down, awnings and all")
 	site.queue_free()
 	await _frames(2)
@@ -620,12 +807,12 @@ func _test_a_house_comes_down() -> void:
 	check(h.falling and not h.lot.down, "it creaks first")
 	h.close()
 	check(h.is_open, "and can't be put away meanwhile")
-	await _frames(int(60 * (House.COUNTDOWN + 2.5)))
+	await _frames(int(60 * (Session.COUNTDOWN + 2.5)))
 	check(h.lot.down and not h.is_open, "then it's down")
 	check(not h.contains(site.player.global_position), "and you're outside")
 	check(near(Game.progress.earned, h.lot.building.value + worth * float(Catalog.data().keep)), "paid for the shell and a quarter of what was in it")
 	check(Game.city.standing() == 333 and inside > 0, "one fewer in the city")
-	check(Game.restore(JSON.parse_string(JSON.stringify(Game.snapshot()))) and Game.city.lots[0].down, "and it stays down")
+	check(SaveCodec.from_text(SaveCodec.to_text(Game.session, 0.0)).session.city.lots[0].down, "and it stays down")
 	site.queue_free()
 	await _frames(2)
 
@@ -670,7 +857,7 @@ func _test_screens() -> void:
 	var title: Node = (load("res://game/ui/title.tscn") as PackedScene).instantiate()
 	add_child(title)
 	await _frames(2)
-	for show: Callable in [title.show_settings, title.show_about, title._ask_new, title.show_main]:
+	for show: Callable in [title.show_settings, title.show_about, title._ask_new, title.show_save, title._load.bind("junk"), title.show_main]:
 		show.call()
 		await get_tree().process_frame
 		check(title._col.find_children("*", "Button", true, false).size() > 0, "every title page has a way back")

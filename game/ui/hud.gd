@@ -57,8 +57,7 @@ func _ready() -> void:
 	_middle()
 	_bottom()
 	_shown_money = Game.progress.money
-	Game.progress.changed.connect(_refresh)
-	Game.earned.connect(func(_a, _w): _refresh())
+	Game.progress_changed.connect(_refresh)
 	refresh_hands.call_deferred()
 	Game.chain_changed.connect(_on_chain)
 	_refresh()
@@ -229,7 +228,7 @@ func _rack() -> void:
 	var next := false
 	for t: Dictionary in Catalog.tools():
 		var owned: bool = Game.progress.tools.has(t.id)
-		if not Progress.usable(t):
+		if not Game.progress.usable(t):
 			continue
 		if not owned and (next or not Game.progress.on_sale(t.id)):
 			continue
@@ -237,7 +236,7 @@ func _rack() -> void:
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", SiteTheme.box(SiteTheme.YELLOW if held else SiteTheme.PLATE_LIGHT if owned else Color(SiteTheme.PLATE_LIGHT, 0.4), 8, 14))
 		p.custom_minimum_size = Vector2(108, 0)
-		var l := SiteTheme.label(t.name if owned else "%s\n%s" % [t.name, Rules.money(t.price)], 13, SiteTheme.NAVY if held else SiteTheme.TEXT if owned else SiteTheme.DIM)
+		var l := SiteTheme.label(t.name if owned else "%s\n%s" % [t.name, Rules.price(t.price)], 13, SiteTheme.NAVY if held else SiteTheme.TEXT if owned else SiteTheme.DIM)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		p.add_child(l)
@@ -343,7 +342,7 @@ func _tag_text() -> void:
 	var name := house.name_of(_target)
 	var health := house.health(_target)
 	if why == "":
-		var worth: String = "" if row.value == 0 or row.building else Rules.money(row.value * (1.0 + 0.08 * Game.progress.level("salvage_rate"))) + "  "
+		var worth: String = "" if row.value == 0 or row.building else Rules.money(Game.progress.worth(row.value, 1.0, false, Game.progress.tool().gun)) + "  "
 		_set_tag(name, worth + str(row.material).capitalize(), SiteTheme.GREEN, health if health < 1.0 else -1.0)
 	else:
 		var need := "Needs Strength %d" % int(row.strength)

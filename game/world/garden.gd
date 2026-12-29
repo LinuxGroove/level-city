@@ -24,14 +24,14 @@ static func make(p_lot: Lot) -> Garden:
 
 func _process(delta: float) -> void:
 	_since += delta
-	if lot.down and _since > 5.0:
+	if lot.down and _since > 5.0 and not (get_parent() as House).falling:
 		_since = 0.0
 		refresh()
 
 
 ## Builds what this lot looks like at its age, if that's changed.
 func refresh() -> void:
-	var age := -1.0 if not lot.down else stage(Game.progress.played - maxf(0.0, lot.cleared_at))
+	var age := -1.0 if not lot.down else stage(Game.session.clock - maxf(0.0, lot.cleared_at))
 	if age == _age:
 		return
 	_age = age

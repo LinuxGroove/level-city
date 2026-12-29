@@ -5,6 +5,8 @@ extends RefCounted
 signal changed
 
 const TUNE_UPS := 4
+## Far more than the whole city pays, and still exact to the cent.
+const MOST := 1e13
 
 var money := 0.0
 var earned := 0.0
@@ -17,6 +19,7 @@ var place := 0             ## The one you're working in.
 var broken := {}           ## Thing id: how many you've broken by hand.
 var best_chain := 1.0
 var notes := {}            ## Hints and lines already shown.
+var guns := true           ## Whether guns are in the game: see allow_guns.
 
 
 func level(id: String) -> int:
@@ -57,10 +60,16 @@ func owned_tool_for(thing: Dictionary) -> String:
 	return ""
 
 
+## What breaking something of this value pays you.
+func worth(value: float, chain := 1.0, clean := false, shot := false) -> float:
+	return Rules.cents(Rules.payout(value, chain, level("salvage_rate"), clean, shot) * Rules.crew_bonus(level("crew")))
+
+
 func pay(value: float, chain := 1.0, clean := false, shot := false) -> float:
-	var got := Rules.payout(value, chain, level("salvage_rate"), clean, shot) * Rules.crew_bonus(level("crew"))
-	money += got
-	earned += got
+	var got := worth(value, chain, clean, shot)
+	# Rounded every time, so odd fractions of a cent never pile up.
+	money = minf(Rules.cents(money + got), MOST)
+	earned = minf(Rules.cents(earned + got), MOST)
 	changed.emit()
 	return got
 
@@ -86,8 +95,15 @@ func on_sale(id: String) -> bool:
 
 
 ## Guns can be turned off in the settings, and then they're not in the game.
-static func usable(t: Dictionary) -> bool:
-	return not t.gun or LGSettings.get_value("play", "guns", true)
+func usable(t: Dictionary) -> bool:
+	return guns or not t.gun
+
+
+func allow_guns(on: bool) -> void:
+	guns = on
+	if not usable(tool()):
+		held = "bare_hands"
+	changed.emit()
 
 
 func buy_permit(d: int) -> bool:
@@ -120,7 +136,7 @@ func buy_tune_up(id: String) -> bool:
 
 
 func hold(id: String) -> void:
-	if tools.has(id) and held != id:
+	if tools.has(id) and held != id and usable(Catalog.tool(id)):
 		held = id
 		changed.emit()
 
@@ -138,6 +154,11 @@ func count_broken(id: String) -> void:
 	broken[id] = int(broken.get(id, 0)) + 1
 
 
+## Counts something you've done, for hints that stop after a few times.
+func tally(id: String) -> void:
+	notes[id] = int(notes.get(id, 0)) + 1
+
+
 ## True the first time it's asked about `id`, for lines that show once.
 func first_time(id: String) -> bool:
 	if notes.has(id):
@@ -151,21 +172,42 @@ func to_dict() -> Dictionary:
 		"district": district, "place": place, "broken": broken, "best_chain": best_chain, "notes": notes}
 
 
+## Takes only what makes sense: known things, and numbers in their range.
 func from_dict(d: Dictionary) -> void:
-	for k: String in to_dict():
-		if d.has(k):
-			set(k, d[k])
-	district = clampi(int(district), 0, Catalog.BUILT - 1)
-	place = clampi(int(place), 0, district)
-	if not tools.has("bare_hands"):
-		tools["bare_hands"] = 0
-	if not tools.has(held) or not usable(Catalog.tool(held)):
+	money = Rules.cents(SaveCodec.number(d, "money", 0.0, 0.0, MOST))
+	earned = Rules.cents(SaveCodec.number(d, "earned", 0.0, 0.0, MOST))
+	played = SaveCodec.number(d, "played", 0.0, 0.0, 1e12)
+	best_chain = SaveCodec.number(d, "best_chain", 1.0, 1.0, Rules.CHAIN_MAX)
+	levels = {}
+	var had := SaveCodec.dictionary(d, "levels")
+	for u: Dictionary in Catalog.upgrades():
+		var n := int(SaveCodec.number(had, u.id, 0, 0, int(u.levels)))
+		if n > 0:
+			levels[u.id] = n
+	tools = {"bare_hands": 0}
+	had = SaveCodec.dictionary(d, "tools")
+	for t: Dictionary in Catalog.tools():
+		if had.has(t.id) and t.id != "bare_hands":
+			tools[t.id] = int(SaveCodec.number(had, t.id, 0, 0, TUNE_UPS))
+	held = str(d.get("held", ""))
+	if not tools.has(held):
 		held = "bare_hands"
+	broken = {}
+	had = SaveCodec.dictionary(d, "broken")
+	for id: String in had:
+		if not Catalog.thing(id).is_empty():
+			broken[id] = int(SaveCodec.number(had, id, 0, 0, 1e9))
+	notes = {}
+	had = SaveCodec.dictionary(d, "notes")
+	for id: String in had:
+		notes[id] = true if had[id] is bool else int(SaveCodec.number(had, id, 0, 0, 1e9))
+	district = int(SaveCodec.number(d, "district", 0, 0, Catalog.BUILT - 1))
+	place = int(SaveCodec.number(d, "place", 0, 0, district))
 	changed.emit()
 
 
 func _spend(price: float) -> bool:
-	if money + 0.001 < price:
+	if not is_finite(price) or price < 0.0 or money < price:
 		return false
-	money = maxf(0.0, money - price)
+	money = Rules.cents(money - price)
 	return true

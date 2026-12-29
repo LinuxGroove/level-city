@@ -84,7 +84,7 @@ func _ready() -> void:
 	carry = Carry.new()
 	camera.add_child(carry)
 	hands.hold(Game.progress.held)
-	Game.progress.changed.connect(_on_progress)
+	Game.progress_changed.connect(_on_progress)
 	apply_settings()
 	LGSettings.changed.connect(func(_s, _k, _v): apply_settings())
 
@@ -319,7 +319,7 @@ func throw() -> Thrown:
 	var t := carry.throw()
 	hands.throw()
 	_cool = 0.45
-	Game.progress.notes["threw"] = int(Game.progress.notes.get("threw", 0)) + 1
+	Game.progress.tally("threw")
 	hands_changed.emit()
 	return t
 
@@ -330,7 +330,7 @@ func swing() -> void:
 	var every := 1.0 / Rules.swings_per_second(tool, Game.progress.level("swing_speed"))
 	_swung_wind = wound if wound > HARDLY else 0.0
 	if _swung_wind >= 1.0:
-		Game.progress.notes["heavy"] = int(Game.progress.notes.get("heavy", 0)) + 1
+		Game.progress.tally("heavy")
 	wound = 0.0
 	_cool = every
 	_hit_in = hands.swing(every)

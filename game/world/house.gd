@@ -5,10 +5,9 @@ extends Node3D
 ## thing inside becomes something you can hit; close it and only what's
 ## changed is kept, in its Lot.
 
+## The dust has settled.
 signal fell(house: House, result: Dictionary)
-signal warned(house: House, seconds: float)
 
-const COUNTDOWN := 6.0
 ## The share of a panel's damage a wall that holds nothing up takes.
 const LIGHT_PANEL := 0.4
 const GLASS := {"id": "window_glass", "name": "Window glass", "material": "glass", "class": "any", "strength": 0, "integrity": 4,
@@ -76,6 +75,8 @@ func _ready() -> void:
 	add_child(_far_body)
 	_garden = Garden.make(lot)
 	add_child(_garden)
+	Game.warned.connect(_on_warned)
+	Game.fell.connect(_on_fell)
 	_show_far()
 
 
@@ -248,7 +249,7 @@ func _shatter(i: int, x: Transform3D, from: Vector3, shot: bool) -> void:
 	else:
 		debris.burst(Kit.pieces(t.id), x, from, 2.6)
 		Fx.at.dust(mid, clampf(_size(t.id).length() * 0.45, 0.25, 1.2))
-	var r := Game.broke(lot, i, shot)
+	var r := Game.session.break_thing(lot, i, shot)
 	Fx.at.money(mid, r.paid, r.clean, r.chain)
 	Fx.at.play("money", mid, -12.0, 0.9 + 0.35 * (r.chain - 1.0))
 
@@ -282,22 +283,19 @@ func _break_panel(i: int, from: Vector3) -> void:
 	var body: StaticBody3D = _panels[i]
 	var mid := body.global_transform * Vector3(0, p.tall / 2.0, -0.1)
 	if p.kind == "window" and not lot.glass_gone.has(i):
-		lot.glass_gone[i] = true
+		Game.session.break_glass(lot, i)
 		body.queue_free()
 		_panels.erase(i)
 		_add_panel(i)
 		debris.burst(Kit.pieces("wine_glass") + Kit.pieces("wine_glass"), body.global_transform * Transform3D(Basis.from_scale(Vector3.ONE * 3.0), Vector3(0, 1.2, -0.1)), from, 2.0)
 		Fx.at.play("glass", mid, 0.0)
 		return
-	lot.walls_gone[i] = true
 	_panels.erase(i)
 	body.queue_free()
 	_scatter(p, body.global_transform, from, 2.4)
 	Fx.at.dust(mid, 1.9, Color("c9b09a"))
 	Fx.at.play("brick", mid, 2.0, 0.8)
-	Game.bump_chain()
-	if p.support and structure.falls() and not falling:
-		_start_fall()
+	Game.session.break_panel(lot, i)
 
 
 ## Takes a wall out whole, glass and all.
@@ -323,23 +321,27 @@ func _scatter(p: Dictionary, x: Transform3D, from: Vector3, push: float, share :
 
 # --- Coming down -------------------------------------------------------------
 
-func _start_fall() -> void:
+## The countdown is the Session's. This is what it looks like.
+func _on_warned(which: Lot, seconds: float) -> void:
+	if which != lot or not is_inside_tree():
+		return
 	falling = true
-	warned.emit(self, COUNTDOWN)
 	Fx.at.play("wood", global_position + Vector3.UP * 3, 4.0, 0.5)
 	var t := create_tween()
 	for i in 5:
-		t.tween_interval(COUNTDOWN / 5.0)
+		t.tween_interval(seconds / 5.0)
 		t.tween_callback(func():
 			Fx.at.play("wood", global_position + Vector3(randf_range(-3, 3), 4, randf_range(-4, 4)), 2.0, 0.55)
 			Fx.at.dust(global_transform * Vector3(randf_range(-3, 3), 2.9, randf_range(-5, 5)), 1.5)
-			_shake(_inside))
-	t.tween_callback(_fall)
+			if not lot.down:
+				_shake(_inside))
 
 
 ## Straight down, now.
-func _fall() -> void:
-	var result := Game.collapsed(lot)
+func _on_fell(which: Lot, result: Dictionary) -> void:
+	if which != lot or not is_inside_tree() or not is_open:
+		return
+	falling = true
 	var lean := structure.lean()
 	# Street level goes first.
 	for i: int in _panels:
@@ -383,7 +385,6 @@ func _fall() -> void:
 		_on.clear()
 		is_open = false
 		falling = false
-		lot.cleared_at = Game.progress.played
 		_show_far()
 		fell.emit(self, result))
 

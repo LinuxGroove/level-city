@@ -48,7 +48,7 @@ func _ready() -> void:
 	_scroll.add_child(_list)
 	col.add_child(LGUi.button("Back to work", close, WIDTH))
 	LGScreenFit.center(_panel)
-	Game.progress.changed.connect(func(): if visible: _money.text = Rules.money(Game.progress.money))
+	Game.progress_changed.connect(func(): if visible: _money.text = Rules.money(Game.progress.money))
 
 
 func open(which: String) -> void:
@@ -134,7 +134,7 @@ func _me() -> void:
 			_row(u.id, "%s  %d" % [u.name, p.level(u.id)], text, "Done", false, func(): pass)
 		else:
 			var price := p.upgrade_price(u.id)
-			_row(u.id, "%s  %d" % [u.name, p.level(u.id)], text, Rules.money(price), p.money >= price, _buy.bind(u.id, p.buy_upgrade.bind(u.id)))
+			_row(u.id, "%s  %d" % [u.name, p.level(u.id)], text, Rules.price(price), p.money >= price, _buy.bind(u.id, p.buy_upgrade.bind(u.id)))
 
 
 func _tools() -> void:
@@ -143,16 +143,16 @@ func _tools() -> void:
 	if not here:
 		_list.add_child(SiteTheme.label("Tools are sold at the van. It parks near where you're working.", 17, SiteTheme.YELLOW, false))
 	for t: Dictionary in Catalog.tools():
-		if int(t.district) > p.district or t.id in Catalog.NOT_YET or not Progress.usable(t):
+		if int(t.district) > p.district or t.id in Catalog.NOT_YET or not p.usable(t):
 			continue
 		var kinds: Array = t.classes.filter(func(c): return c != "any")
 		var text := "Force %d,  damage %s,  %s swings a second%s" % [int(t.force), str(t.damage), str(t.speed), "" if kinds.is_empty() else ",  " + " and ".join(kinds)]
 		if not p.tools.has(t.id):
-			_row(t.id, t.name, text, Rules.money(t.price), here and p.money >= t.price, _buy.bind(t.id, p.buy_tool.bind(t.id)))
+			_row(t.id, t.name, text, Rules.price(t.price), here and p.money >= t.price, _buy.bind(t.id, p.buy_tool.bind(t.id)))
 		elif p.can_tune(t.id):
 			var fitted := int(p.tools[t.id])
 			var price := Rules.tune_price(t, fitted)
-			_row(t.id, "%s  +%d" % [t.name, fitted] if fitted else t.name, "Tune-up %d: 18%% more damage" % (fitted + 1), Rules.money(price),
+			_row(t.id, "%s  +%d" % [t.name, fitted] if fitted else t.name, "Tune-up %d: 18%% more damage" % (fitted + 1), Rules.price(price),
 				here and p.money >= price, _buy.bind(t.id, p.buy_tune_up.bind(t.id)))
 		else:
 			_row(t.id, t.name, text, "Yours", false, func(): pass)
@@ -178,6 +178,6 @@ func _map() -> void:
 		if d <= p.district:
 			_row(place.id, place.name, done, "You're here" if d == p.place else "Drive there", d != p.place, func(): site.travel(d))
 		elif d == p.district + 1:
-			var open := Game.permit_open()
+			var open := Game.session.permit_open()
 			_row(place.id, place.name, "The next district" if open else "Bring half of %s down first" % Catalog.district(p.district).name,
-				Rules.money(place.permit), open and p.money >= float(place.permit), _buy.bind(place.id, Game.buy_permit))
+				Rules.price(place.permit), open and p.money >= float(place.permit), _buy.bind(place.id, Game.session.buy_permit))

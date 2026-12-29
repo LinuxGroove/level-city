@@ -39,7 +39,6 @@ func _ready() -> void:
 	add_child(Fx.new())
 	for lot in Game.city.in_district(place):
 		var h := House.make(lot, Street.lot_xform(place, lot.number), debris)
-		h.warned.connect(_on_warned)
 		h.fell.connect(_on_fell)
 		houses.append(h)
 		add_child(h)
@@ -67,6 +66,7 @@ func _ready() -> void:
 	player.hands_changed.connect(hud.refresh_hands)
 	player.use_pressed.connect(_use)
 	Game.said.connect(hud.say)
+	Game.warned.connect(_on_warned)
 	LGFocusPause.watch(self, pause.open)
 	LGPlaytest.follow(player)
 	Game.playing = true
@@ -86,6 +86,7 @@ func _exit_tree() -> void:
 		# Anything still in your hands or in the air goes back where it was.
 		for h in houses:
 			h.lot.out.clear()
+		Game.session.settle()    # One still creaking comes down as you go.
 		Game.save_game()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -142,9 +143,8 @@ func _use() -> void:
 
 ## Packs up and drives to another district you have the permit for.
 func travel(to: int) -> void:
-	if to == place or to > Game.progress.district:
+	if not Game.session.travel(to):
 		return
-	Game.progress.place = to
 	Game.save_game()
 	LGScenes.change_scene("res://game/world/site.tscn")
 
@@ -239,7 +239,8 @@ func survey(on: bool) -> void:
 
 # --- Houses coming down --------------------------------------------------------
 
-func _on_warned(h: House, seconds: float) -> void:
+func _on_warned(lot: Lot, seconds: float) -> void:
+	var h: House = houses[houses.find_custom(func(o: House): return o.lot == lot)]
 	survey(false)
 	hud.countdown(seconds)
 	if Game.progress.first_time("dot_warn"):
@@ -260,7 +261,7 @@ func _on_fell(h: House, result: Dictionary) -> void:
 		Game.say(DOT, "One down. Three hundred and thirty-three to go. No rush.")
 	elif Game.city.in_district(place).all(func(l: Lot): return l.down):
 		Game.say(DOT, ["That's Maple Court. Listen to that. Birds.", "That's the whole Row. You can see the hill from here now."][place])
-	elif Game.permit_open() and Game.progress.first_time("dot_permit_%d" % Game.progress.district):
+	elif Game.session.permit_open() and Game.progress.first_time("dot_permit_%d" % Game.progress.district):
 		Game.say(DOT, "That's more than half of it. %s is yours when you can pay for the permit. It's on your map." % Catalog.district(Game.progress.district + 1).name)
 
 

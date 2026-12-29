@@ -12,7 +12,7 @@ var walls_gone := {}        ## HousePlan panel index: true.
 var glass_gone := {}        ## HousePlan panel index: true.
 var out := {}               ## Thing index: true while it's in your hands or in the air. Not saved.
 var down := false
-var cleared_at := -1.0      ## Progress.played when the rubble was cleared; -1 before.
+var cleared_at := -1.0      ## Session.clock when it came down; -1 before.
 var plan: HousePlan
 
 
@@ -62,16 +62,23 @@ func to_dict() -> Dictionary:
 	return {"gone": gone.keys(), "walls": walls_gone.keys(), "glass": glass_gone.keys(), "down": down, "cleared": cleared_at}
 
 
-func from_dict(d: Dictionary) -> void:
-	gone = _set_of(d.get("gone", []))
-	walls_gone = _set_of(d.get("walls", []))
-	glass_gone = _set_of(d.get("glass", []))
-	down = bool(d.get("down", false))
-	cleared_at = float(d.get("cleared", -1.0))
+## `now` is the city's clock.
+func from_dict(d: Dictionary, now: float) -> void:
+	var p := get_plan()
+	gone = _set_of(d.get("gone"), p.things.size())
+	walls_gone = _set_of(d.get("walls"), p.panels.size())
+	glass_gone = _set_of(d.get("glass"), p.panels.size())
+	down = d.get("down") is bool and d.down
+	cleared_at = SaveCodec.number(d, "cleared", -1.0, -1.0, now)
+	if down and cleared_at < 0.0:
+		cleared_at = now
 
 
-static func _set_of(a: Array) -> Dictionary:
+## The whole numbers in `a` from 0 up to `end`, as the keys of a dictionary.
+static func _set_of(a: Variant, end: int) -> Dictionary:
 	var out := {}
-	for i in a:
-		out[int(i)] = true
+	if a is Array:
+		for i: Variant in a:
+			if (i is float or i is int) and is_finite(i) and i >= 0 and i < end:
+				out[int(i)] = true
 	return out

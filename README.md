@@ -33,7 +33,7 @@ With bare hands or gloves you can pick up loose things and throw them, once you'
 
 ## What's in it, and what isn't yet
 
-Working: every thing in both districts breaks into its own pieces; what stood on it falls; walls, windows and doorways can be broken and walked through; a house that has lost enough of its street level walls comes down; lots go green over time; heavy swings; carrying and throwing; the pistol and shotgun; seven upgrades; permits and travel; saves; the opening; settings and controller play.
+Working: every thing in both districts breaks into its own pieces; what stood on it falls; walls, windows and doorways can be broken and walked through; a house that has lost enough of its street level walls comes down; lots go green over time; heavy swings; carrying and throwing; the pistol and shotgun; seven upgrades; permits and travel; saves, with a string to copy out or load; the opening; settings and controller play.
 
 Not built yet: the other four districts, the rest of the guns, machines and explosives, the crew as people you can see (their pay bonus works), visible tune-ups, residents' notes and keepsakes, the practice yard, online boards, and packaging. The angle grinder is held back until there's something to cut. The rules and numbers for all of the city are in place and tested.
 

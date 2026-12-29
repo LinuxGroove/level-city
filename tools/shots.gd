@@ -71,7 +71,7 @@ func _kit(tools: Array, held: String, strength := 0, money := 0.0) -> void:
 	Game.progress.levels["strength"] = strength
 	Game.progress.money = money
 	Game.progress.hold(held)
-	Game.progress.changed.emit()
+	Game.progress_changed.emit()
 
 
 func shot_street() -> void:
@@ -144,7 +144,7 @@ func _drop(wait: int) -> void:
 	var h := site.houses[0]
 	for i: int in h.structure.supports.slice(0, h.structure.needed()):
 		h.take_out(i)
-	await _frames(int(House.COUNTDOWN * 60) + wait)
+	await _frames(int(Session.COUNTDOWN * 60) + wait)
 
 
 func shot_falling() -> void:
@@ -163,10 +163,10 @@ func shot_greened() -> void:
 	for i in 6:
 		site.houses[i * 2].lot.down = true
 		site.houses[i * 2].lot.cleared_at = [-2000.0, -100.0, -700.0][i % 3]
-		Game.progress.played = 1.0
+		Game.session.clock = 1.0
 		site.houses[i * 2].lot.cleared_at = 0.0
 		site.houses[i * 2].queue_free()
-	Game.progress.played = 5000.0
+	Game.session.clock = 5000.0
 	for i in 6:
 		var lot := site.houses[i * 2].lot
 		lot.cleared_at = 5000.0 - [2000.0, 100.0, 700.0][i % 3]
@@ -212,6 +212,12 @@ func shot_dustcloud() -> void:
 		Fx.at.dust(site.houses[0].global_transform * Vector3(randf_range(-5, 5), randf_range(0.5, 3.0), randf_range(-7, 7)), 7.0, Color("cdbda8"))
 	for i in 6:
 		await RenderingServer.frame_post_draw
+
+
+func shot_save() -> void:
+	await shot_title()
+	(get_child(get_child_count() - 1) as Node).show_save()
+	await _frames(5)
 
 
 func shot_title() -> void:

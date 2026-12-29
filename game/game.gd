@@ -1,143 +1,179 @@
 extends Node
-## The game being played (autoload: Game): the city, your progress, the chain,
-## and the save. Scenes tell it what broke; it does the sums.
+## The game being played (autoload: Game). Joins the Session, which holds all
+## the state and rules, to the engine: real time goes in, saves go out, and the
+## session's signals are passed on, so nothing else has to know when a load
+## puts a new session in place of the old one.
 
 signal earned(amount: float, what: Dictionary)
 signal chain_changed(chain: float)
+signal warned(lot: Lot, seconds: float)
+signal fell(lot: Lot, result: Dictionary)
+## Money, tools, upgrades or the district changed.
+signal progress_changed
 signal bought(what: String)
 signal said(who: String, text: String)
 
-const SAVE := "user://save.json"
-const VERSION := 1
-const KEEP := 3
 const AUTOSAVE := 20.0
+## A gap between frames longer than this was time away, not a slow frame.
+const AWAY_AFTER := 5.0
 
-var city: City
-var progress: Progress
-var chain := 1.0
-var chain_left := 0.0
+var session: Session
+var store: SaveStore
+var city: City:
+	get: return session.city
+var progress: Progress:
+	get: return session.progress
+var chain: float:
+	get: return session.chain
 ## Off for tests and tools, so they never touch a real save.
 var saving := true
 var playing := false
 var _since_save := 0.0
+var _seen := 0.0           ## Unix time up to which everything's been counted.
+var _couldnt := false
 
 
 func _ready() -> void:
 	new_game()
+	bought.connect(func(_what): save_game())
+	if OS.has_feature("web"):
+		BrowserShelf.on_leaving(_leaving)
+	LGSettings.changed.connect(func(section, key, _v): if section == "play" and key == "guns": _apply_guns())
 
 
 func new_game() -> void:
-	city = City.new()
-	progress = Progress.new()
-	chain = 1.0
-	chain_left = 0.0
+	_use(Session.new(), _now())
+
+
+func _use(s: Session, seen: float) -> void:
+	session = s
+	_seen = seen
+	_since_save = 0.0
+	s.earned.connect(earned.emit)
+	s.chain_changed.connect(chain_changed.emit)
+	s.warned.connect(warned.emit)
+	s.fell.connect(_on_fell)
+	s.progress.changed.connect(progress_changed.emit)
+	_apply_guns()
+	progress_changed.emit()
+	chain_changed.emit(s.chain)
+
+
+func _apply_guns() -> void:
+	progress.allow_guns(bool(LGSettings.get_value("play", "guns", true)))
+
+
+func _on_fell(lot: Lot, result: Dictionary) -> void:
+	fell.emit(lot, result)
+	save_game()
+
+
+static func _now() -> float:
+	return Time.get_unix_time_from_system()
 
 
 func _process(delta: float) -> void:
 	if not playing or get_tree().paused:
 		return
-	progress.played += delta
-	if chain_left > 0.0:
-		chain_left -= delta
-		if chain_left <= 0.0:
-			chain = 1.0
-			chain_changed.emit(chain)
+	if delta >= AWAY_AFTER:
+		delta = 0.0    # A stall is time away as well, however it's reported.
+	_catch_up(_now(), delta)
+	session.tick(delta)
 	_since_save += delta
 	if _since_save >= AUTOSAVE:
 		save_game()
 
 
-## You broke a thing in `lot`. Returns {"paid", "clean", "chain"}.
-func broke(lot: Lot, thing_index: int, shot := false) -> Dictionary:
-	var t := Catalog.thing(lot.get_plan().things[thing_index].id)
-	lot.gone[thing_index] = true
-	lot.out.erase(thing_index)
-	progress.count_broken(t.id)
-	var clean := randf() < Rules.clean_chance(progress.level("good_eye"))
-	var paid := progress.pay(t.value, chain, clean, shot)
-	var at := chain
-	bump_chain()
-	earned.emit(paid, t)
-	return {"paid": paid, "clean": clean, "chain": at}
+## Counts a gap that no frame accounts for: a hidden tab, a long pause, a
+## laptop that was shut. A clock set back counts for nothing.
+func _catch_up(now: float, frame := 0.0) -> void:
+	var gap := now - _seen - frame
+	_seen = now
+	if gap >= AWAY_AFTER:
+		session.away(gap)
 
 
-func bump_chain() -> void:
-	chain = minf(chain + Rules.CHAIN_STEP, Rules.CHAIN_MAX)
-	chain_left = Rules.CHAIN_TIME
-	progress.best_chain = maxf(progress.best_chain, chain)
-	chain_changed.emit(chain)
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
+		_leaving()
 
 
-## A building came down: its own value, and a quarter of what was still inside.
-func collapsed(lot: Lot) -> Dictionary:
-	var inside := lot.inside_left(true)
-	var buried := lot.things_left(true)
-	var shell := progress.pay(lot.building.value)
-	var rest := progress.pay(inside * float(Catalog.data().keep))
-	lot.down = true
-	progress.count_broken(lot.building.id)
-	earned.emit(shell + rest, lot.building)
-	save_game()
-	return {"shell": shell, "buried_pay": rest, "buried": buried, "stripped": lot.gone.size()}
-
-
-## The share of a district that has to be down before the next one's permit.
-const PERMIT_AT := 0.5
-
-
-## Whether the next district's permit can be bought yet, money aside.
-func permit_open() -> bool:
-	return progress.district + 1 < Catalog.BUILT and city.district_done(progress.district) >= PERMIT_AT
-
-
-func buy_permit() -> bool:
-	return permit_open() and progress.buy_permit(progress.district + 1)
+## A tab or a phone's app may never get another frame after this.
+func _leaving() -> void:
+	if playing:
+		save_game()
 
 
 func say(who: String, text: String) -> void:
 	said.emit(who, text)
 
 
-func has_save() -> bool:
-	return FileAccess.file_exists(SAVE) or FileAccess.file_exists(SAVE + ".1")
+# --- Saves -------------------------------------------------------------------
 
-
-func snapshot() -> Dictionary:
-	return {"version": VERSION, "progress": progress.to_dict(), "city": city.to_dict()}
-
-
-func restore(d: Dictionary) -> bool:
-	if int(d.get("version", 0)) != VERSION:
-		return false
-	new_game()
-	progress.from_dict(d.progress)
-	city.from_dict(d.city)
-	return true
+func _shelf() -> SaveStore:
+	if store == null:
+		store = SaveStore.new()
+	return store
 
 
 func save_game() -> void:
 	_since_save = 0.0
 	if not saving:
 		return
-	# Write beside the old one, then swap, so a crash can't leave half a save.
-	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
-	if f == null:
-		push_warning("Couldn't save: " + error_string(FileAccess.get_open_error()))
-		return
-	f.store_string(JSON.stringify(snapshot()))
-	f.close()
-	for i in range(KEEP - 1, 0, -1):
-		var older := SAVE if i == 1 else "%s.%d" % [SAVE, i - 1]
-		if FileAccess.file_exists(older):
-			DirAccess.rename_absolute(older, "%s.%d" % [SAVE, i])
-	DirAccess.rename_absolute(SAVE + ".tmp", SAVE)
+	_catch_up(_now())
+	var ok := _shelf().save(session, _seen, Time.get_ticks_msec() / 1000.0)
+	if not ok and not _couldnt:
+		push_warning("Couldn't save the game")
+		say("Not saved", "The game couldn't be saved. Is there room for it? It'll keep trying.")
+	_couldnt = not ok
 
 
-## Loads the newest save that can be read.
-func load_game() -> bool:
-	for path: String in [SAVE, SAVE + ".1", SAVE + ".2"]:
-		if FileAccess.file_exists(path):
-			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-			if d is Dictionary and restore(d):
-				return true
-	return false
+## Loads the newest save that can be read, and counts the time since. Returns
+## what it found: see SaveStore.load.
+func load_game() -> String:
+	var got := _shelf().load()
+	if got.has("session"):
+		_resume(got)
+	else:
+		new_game()
+	return got.found
+
+
+func _resume(got: Dictionary) -> void:
+	_use(got.session, _now())
+	if got.saved_at > 0.0:
+		session.away(_seen - got.saved_at)
+
+
+## Starts a new city, keeping the old one where go_back can find it.
+func start_again() -> void:
+	if saving:
+		_shelf().keep_before()
+	new_game()
+
+
+## The game as a string to copy.
+func export_code() -> String:
+	return SaveCodec.to_code(session, _now())
+
+
+## Plays on from a copied string. Returns "" or why it couldn't, in which case
+## nothing has changed.
+func import_code(code: String) -> String:
+	var got := SaveCodec.from_code(code)
+	if got.has("error"):
+		return SaveCodec.WHY[got.error]
+	if saving:
+		_shelf().keep_before()
+	_resume(got)
+	save_game()
+	return ""
+
+
+func can_go_back() -> bool:
+	return saving and _shelf().has_before()
+
+
+## Back to the city from before the last start again or loaded string.
+func go_back() -> bool:
+	return can_go_back() and _shelf().go_back() and load_game() == SaveStore.FINE

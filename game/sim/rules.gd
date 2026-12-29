@@ -89,13 +89,37 @@ static func tune_price(tool: Dictionary, tune_ups: int) -> float:
 	return roundf(tool.price * float(Catalog.data().tune_prices[tune_ups]))
 
 
-## "$1,234", "$12.3K", "$4.56M".
+## To the nearest cent.
+static func cents(v: float) -> float:
+	return roundf(v * 100.0) / 100.0
+
+
+## "$1,234", "$12.3K", "$4.56M", rounded down, so it never says you have more
+## than you do.
 static func money(v: float) -> String:
+	return _short(v, false)
+
+
+## The same rounded up, for prices: if what you have reads as enough, it is.
+static func price(v: float) -> String:
+	return _short(v, true)
+
+
+static func _short(v: float, up: bool) -> String:
+	v = maxf(0.0, v) if is_finite(v) else 0.0
+	v = ceilf(v) if up else floorf(v)
 	if v < 100_000.0:
-		var s := str(int(floorf(v)))
+		var s := str(int(v))
 		return "$" + (s.left(-3) + "," + s.right(3) if s.length() > 3 else s)
-	for unit: Array in [[1e9, "B"], [1e6, "M"], [1e3, "K"]]:
-		if v >= unit[0]:
-			var n: float = v / unit[0]
-			return "$" + ("%.0f" % n if n >= 100.0 else "%.1f" % n if n >= 10.0 else "%.2f" % n) + str(unit[1])
+	const UNITS := [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]]
+	for i in UNITS.size():
+		var unit: float = UNITS[i][0]
+		if v < unit:
+			continue
+		var places := 0 if v >= unit * 100.0 else 1 if v >= unit * 10.0 else 2
+		var step := unit / pow(10, places)    # Whole, so the division is exact enough to round.
+		var n := (ceilf(v / step) if up else floorf(v / step)) * step
+		if i > 0 and n >= UNITS[i - 1][0]:
+			return _short(n, up)
+		return "$%.*f%s" % [places, n / unit, UNITS[i][1]]
 	return "$0"

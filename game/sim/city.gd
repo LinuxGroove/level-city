@@ -56,7 +56,8 @@ func to_dict() -> Dictionary:
 	return out
 
 
-func from_dict(d: Dictionary) -> void:
-	for k: String in d:
-		if int(k) < lots.size():
-			lots[int(k)].from_dict(d[k])
+## `now` is the city's clock.
+func from_dict(d: Dictionary, now: float) -> void:
+	for l in lots:
+		if l.district() < Catalog.BUILT and d.get(str(l.index)) is Dictionary:
+			l.from_dict(d[str(l.index)], now)
