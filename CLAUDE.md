@@ -1,6 +1,6 @@
 # Level Best
 
-A first person incremental game in Godot 4.7.2 (GDScript, Forward+, Jolt). It follows the plan for idea 51 in the game-ideas repository.
+A first person incremental game in Godot 4.7.2 (GDScript, Forward+, Jolt). It follows the plan for idea 56 in the game-ideas repository.
 
 ## Layout
 
