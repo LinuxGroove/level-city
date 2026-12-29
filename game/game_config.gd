@@ -30,6 +30,7 @@ const SETTING_DEFAULTS := {
 		"stick_sensitivity": 2.0,
 		# Lean gently towards the nearest thing you can break.
 		"aim_help": true,
+		"hit_numbers": true,
 		# Comfort: all off or calm unless you ask for them.
 		"bob": 0.0,
 		"shake": 0.0,

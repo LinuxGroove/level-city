@@ -83,7 +83,7 @@ func _ready() -> void:
 	camera.add_child(hands)
 	carry = Carry.new()
 	camera.add_child(carry)
-	hands.hold(Game.progress.held)
+	_dress_hands()
 	Game.progress_changed.connect(_on_progress)
 	apply_settings()
 	LGSettings.changed.connect(func(_s, _k, _v): apply_settings())
@@ -96,7 +96,16 @@ func _on_progress() -> void:
 		_hit_in = -1.0
 		if carry.full() and not Rules.is_hands(Game.progress.tool()) and not carry.put_down():
 			carry.throw()    # A tool just bought needs a hand free.
-	hands.hold(Game.progress.held)
+	_dress_hands()
+
+
+func _dress_hands() -> void:
+	var p := Game.progress
+	hands.hold(p.held)
+	if hands.fit(int(p.tools.get("work_gloves", 0)), int(p.tools.get(p.held, 0))):
+		hands.jolt(1.0)
+		if Fx.at:
+			Fx.at.chips(camera.global_transform * Vector3(0.2, -0.15, -0.8), "cheer", 0.5)
 
 
 func armed() -> bool:

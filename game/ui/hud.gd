@@ -60,6 +60,7 @@ func _ready() -> void:
 	Game.progress_changed.connect(_refresh)
 	refresh_hands.call_deferred()
 	Game.chain_changed.connect(_on_chain)
+	Game.earned.connect(func(amount: float, _w): _pop(_money, 1.04 + 0.05 * clampf(log(1.0 + amount) / 12.0, 0.0, 1.0) * 4.0))
 	_refresh()
 	_district()
 
@@ -247,7 +248,10 @@ func _rack() -> void:
 
 func _district() -> void:
 	var done := Game.city.district_done(Game.progress.place)
-	_bar.value = done
+	if is_inside_tree() and done > _bar.value:
+		create_tween().tween_property(_bar, "value", done, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	else:
+		_bar.value = done
 	_percent.text = ("%.1f%% down" if done < 0.1 else "%.0f%% down") % (done * 100.0)
 	_standing.text = "%d / %d standing" % [Game.city.standing(), Game.city.lots.size()]
 
@@ -330,7 +334,8 @@ func show_target(body: Node3D) -> void:
 func _tag_text() -> void:
 	if _target.has_meta("protected"):
 		_tag.visible = true
-		_set_tag("Stays", "The trees and the lamps aren't on the list", SiteTheme.DIM, -1.0)
+		var why_not: Variant = _target.get_meta("protected")
+		_set_tag("Stays", why_not if why_not is String else "The trees and the lamps aren't on the list", SiteTheme.DIM, -1.0)
 		return
 	var house: House = _target.get_meta("house")
 	var row := house.row_of(_target)
@@ -377,8 +382,21 @@ func show_bounce(_row: Dictionary, _why: String) -> void:
 		t.tween_property(_tag, "position:x", home.x + x, 0.04)
 
 
+## A quick swell. One at a time for each thing, so a run of them can't pile up.
+func _pop(what: Control, to: float) -> void:
+	if what.has_meta("pop"):
+		(what.get_meta("pop") as Tween).kill()
+	what.pivot_offset = Vector2(0.0 if what == _money else what.size.x / 2, what.size.y / 2)
+	what.scale = Vector2.ONE * to
+	var t := what.create_tween()
+	t.tween_property(what, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	what.set_meta("pop", t)
+
+
 func _on_chain(chain: float) -> void:
 	_chain.text = "Chain x%.2f" % chain if chain > 1.04 else ""
+	if chain > 1.04:
+		_pop(_chain, 1.0 + 0.16 * chain)
 
 
 func say(who: String, text: String) -> void:

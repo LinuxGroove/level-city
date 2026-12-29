@@ -25,6 +25,8 @@ var van: Node3D
 var opening: Opening
 var _since := 0.0
 var _survey := false
+var showing: Showing
+var overlook: Overlook
 var _marks: Array[MeshInstance3D] = []
 
 
@@ -37,11 +39,14 @@ func _ready() -> void:
 	debris = Debris.new()
 	add_child(debris)
 	add_child(Fx.new())
+	add_child(Batch.new())
 	for lot in Game.city.in_district(place):
 		var h := House.make(lot, Street.lot_xform(place, lot.number), debris)
 		h.fell.connect(_on_fell)
 		houses.append(h)
 		add_child(h)
+	showing = Showing.new()
+	add_child(showing)
 	van = _make_van()
 	add_child(van)
 	van.global_transform = Street.parking_near(place, Vector3(-46, 0, 0))
@@ -111,7 +116,7 @@ func _grab() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if empty or opening:
+	if empty or opening or overlook:
 		return
 	if event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
@@ -128,6 +133,22 @@ func open_clipboard(page: String) -> void:
 	hud.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	clipboard.open(page)
+
+
+## Up in the air for a look round. You stay where you are.
+func look_from_above() -> void:
+	if overlook:
+		return
+	player.active = false
+	hud.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	overlook = Overlook.new()
+	overlook.start(place, player.global_position, player.rotation.y)
+	add_child(overlook)
+	overlook.closed.connect(func():
+		overlook = null
+		player.camera.make_current()
+		_grab())
 
 
 func at_van() -> bool:

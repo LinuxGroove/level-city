@@ -53,6 +53,12 @@ static func lot_xform(place_in: int, number: int) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, PI if south else 0.0), Vector3(x, 0, street * APART + (SETBACK if south else -SETBACK)))
 
 
+## Which half of which street a lot is in: what Batch draws together.
+static func block(place_in: int, number: int) -> int:
+	@warning_ignore("integer_division")
+	return number / PLACES[place_in].a_side
+
+
 ## The spot by the kerb nearest to `point`, facing along the street.
 static func parking_near(place_in: int, point: Vector3) -> Transform3D:
 	var z := clampf(roundf(point.z / APART), 0, streets(place_in) - 1) * APART
@@ -60,7 +66,6 @@ static func parking_near(place_in: int, point: Vector3) -> Transform3D:
 
 
 func _ready() -> void:
-	_sky()
 	_ground()
 	_roads()
 	if place == 0:
@@ -69,53 +74,6 @@ func _ready() -> void:
 		_market()
 	_hoarding()
 	_skyline()
-
-
-func _sky() -> void:
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-42, -38, 0)
-	sun.light_color = Color("fff0d8")
-	sun.light_energy = 1.55
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 95.0
-	sun.directional_shadow_split_1 = 0.08
-	sun.directional_shadow_blend_splits = true
-	sun.shadow_normal_bias = 1.2
-	add_child(sun)
-	var mat := ProceduralSkyMaterial.new()
-	mat.sky_top_color = Color("4f86bd")
-	mat.sky_horizon_color = Color("c9d8e0")
-	mat.ground_horizon_color = Color("c0c6c4")
-	mat.ground_bottom_color = Color("6f7568")
-	mat.sun_angle_max = 12.0
-	var sky := Sky.new()
-	sky.sky_material = mat
-	var e := Environment.new()
-	e.background_mode = Environment.BG_SKY
-	e.sky = sky
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_sky_contribution = 0.55
-	e.ambient_light_color = Color("cdbfa8")
-	e.ambient_light_energy = 0.85
-	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_white = 5.0
-	e.tonemap_exposure = 1.25
-	e.ssao_enabled = true
-	e.ssao_radius = 0.8
-	e.ssao_intensity = 1.6
-	e.fog_enabled = true
-	e.fog_mode = Environment.FOG_MODE_DEPTH
-	e.fog_light_color = Color("c3d0d6")
-	e.fog_depth_begin = 60.0
-	e.fog_depth_end = 900.0
-	e.fog_density = 0.75
-	e.fog_sky_affect = 0.0
-	e.adjustment_enabled = true
-	e.adjustment_saturation = 1.12
-	e.adjustment_contrast = 1.04
-	var we := WorldEnvironment.new()
-	we.environment = e
-	add_child(we)
 
 
 func _ground() -> void:
@@ -250,8 +208,8 @@ func _planting() -> void:
 			flowers.append(_spun(Vector3(x, 0, s * APART + (1.0 if r.randf() < 0.5 else -1.0) * r.randf_range(9.5, 20)), r, 0.22, 0.4))
 	for kind: String in trees:
 		many(self, Kit.nature(kind), trees[kind])
-	many(self, Kit.nature("Grass_Common_Short"), tufts, 70.0)
-	many(self, Kit.nature("Flower_3_Group"), flowers, 80.0)
+	sown(self, Kit.nature("Grass_Common_Short"), tufts, 70.0)
+	sown(self, Kit.nature("Flower_3_Group"), flowers, 80.0)
 	many(self, Kit.nature("Bush_Common"), hedge)
 
 
@@ -280,7 +238,7 @@ func _market() -> void:
 			for i in 260:
 				weeds.append(_spun(Vector3(r.randf_range(START, east), 0, s * APART + side * r.randf_range(22, 29.5)), r, 0.12, 0.34))
 	many(self, Kit.nature("CommonTree_3"), trees)
-	many(self, Kit.nature("Grass_Common_Short"), weeds, 70.0)
+	sown(self, Kit.nature("Grass_Common_Short"), weeds, 70.0)
 	many(self, Kit.nature("Bush_Common"), bushes)
 	many(self, Kit.box_mesh(Vector3(1.1, 0.55, 1.1), "Grey"), planters)
 
@@ -312,7 +270,7 @@ func _hoarding() -> void:
 			add_child(mi)
 
 
-## The rest of Saltmere, and the hill everyone moved to.
+## The rest of Saltmere, and the hills. The town on one of them is HillTown.
 func _skyline() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 334
@@ -345,13 +303,6 @@ func _skyline() -> void:
 			[Vector3(-180, -6, 700), Vector3(420, 60, 200)], [Vector3(420, -6, 760), Vector3(500, 46, 220)]]:
 		hills.append(Transform3D(Basis.from_scale(h[1]), h[0]))
 	many(self, hill, hills)
-	# New Saltmere, small and white on its slope.
-	var town: Array[Transform3D] = []
-	for i in 70:
-		var p := Vector2(r.randfn(0, 80), r.randfn(0, 34))
-		var rel := Vector2(p.x / 330.0, (p.y - 70) / 240.0)
-		town.append(Transform3D(Basis.from_scale(Vector3(9, 7, 9)), Vector3(-520 + p.x, -6 + 105 * sqrt(maxf(0, 1 - rel.length_squared())) + 2, 420 + p.y - 70)))
-	many(self, Kit.box_mesh(Vector3.ONE, "skirting"), town)
 
 
 func _post(at: Vector3, radius: float) -> void:
@@ -374,16 +325,23 @@ static func _spun(at: Vector3, r: RandomNumberGenerator, small: float, large: fl
 	return Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(small, large)), at)
 
 
-static func many(parent: Node3D, m: Mesh, at: Array[Transform3D], seen_to := 0.0) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = m
-	mm.instance_count = at.size()
-	for i in at.size():
-		mm.set_instance_transform(i, at[i])
+static func many(parent: Node3D, m: Mesh, at: Array[Transform3D]) -> MultiMeshInstance3D:
 	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	if seen_to > 0.0:
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.multimesh = MultiMesh.new()
+	mi.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	mi.multimesh.mesh = m
+	Batch.fill(mi.multimesh, at)
 	parent.add_child(mi)
 	return mi
+
+
+## Small plants, in blocks of 30 m, so the ones too far off to see aren't drawn.
+static func sown(parent: Node3D, m: Mesh, at: Array[Transform3D], seen_to: float) -> void:
+	var blocks := {}
+	for x in at:
+		var key := Vector2i((Vector2(x.origin.x, x.origin.z) / 30.0).floor())
+		if not blocks.has(key):
+			blocks[key] = [] as Array[Transform3D]
+		blocks[key].append(x)
+	for key: Vector2i in blocks:
+		Batch.fade(many(parent, m, blocks[key]), seen_to)

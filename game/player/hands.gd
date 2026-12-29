@@ -52,6 +52,7 @@ var _mesh: MeshInstance3D
 var _grip: BoneAttachment3D
 var _tool: MeshInstance3D
 var _held := ""
+var _fitted := []
 var _turn := 0
 var _jolt := 0.0
 ## The right arm's three bones as the grip pose has them.
@@ -92,9 +93,6 @@ func hold(id: String) -> void:
 	if id == _held:
 		return
 	_held = id
-	for s in _mesh.mesh.get_surface_count():
-		var part := _mesh.mesh.surface_get_material(s).resource_name
-		_mesh.set_surface_override_material(s, Mats.of("gloves" if part == "hands" and id != "bare_hands" else part))
 	_swing = -1.0
 	_wound = 0.0
 	_carrying = false
@@ -122,6 +120,26 @@ func hold(id: String) -> void:
 		_rest_left = _arm("_l")
 		_left_fist = _fist("_l")
 	reach(_at(GUN_POSES[id][0]) if GUN_POSES.has(id) else tool_pose(99.0))
+
+
+## Paints the gloves and the tool for the tune-ups they've had. True if that changed.
+func fit(gloves: int, tool: int) -> bool:
+	var key := [_held, gloves, tool]
+	if key == _fitted:
+		return false
+	var newer: bool = not _fitted.is_empty() and _fitted[0] == _held
+	_fitted = key
+	for s in _mesh.mesh.get_surface_count():
+		var part := _mesh.mesh.surface_get_material(s).resource_name
+		_mesh.set_surface_override_material(s, Mats.tuned("gloves", gloves) if part == "hands" and _held != "bare_hands" else Mats.of(part))
+	if _tool.visible:
+		for s in _tool.mesh.get_surface_count():
+			_tool.set_surface_override_material(s, Mats.tuned(_names(_tool.mesh, s), tool))
+	return newer
+
+
+static func _names(mesh: Mesh, s: int) -> String:
+	return str(Mats.name_of(mesh.surface_get_material(s)))
 
 
 func _arm(side: String) -> Array[Transform3D]:

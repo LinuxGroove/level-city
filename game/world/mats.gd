@@ -16,7 +16,7 @@ const FLAT := {
 	"Wood": ["6b4a32", 0.95, 0.0], "LightWood": ["b98f5f", 0.9, 0.0], "Green": ["5b7a3c", 0.95, 0.0],
 	"Grey": ["8d8c89", 0.95, 0.0], "Black": ["3b3c3f", 0.95, 0.0], "White": ["c9c8c2", 0.9, 0.0],
 	"Red": ["a8322b", 0.6, 0.0], "Pole": ["7c8387", 0.5, 0.6], "Green.002": ["2f3d3a", 0.5, 0.5],
-	"handle": ["9a6a3c", 0.7, 0.0], "grip": ["22252b", 0.9, 0.0], "iron": ["4a4e55", 0.55, 0.75], "steel": ["aeb5bc", 0.3, 0.9],
+	"handle": ["9a6a3c", 0.7, 0.0], "grip": ["22252b", 0.9, 0.0], "iron": ["4a4e55", 0.55, 0.75], "steel": ["aeb5bc", 0.46, 0.85],
 	"hands": ["d6a184", 0.65, 0.0], "gloves": ["8b8578", 0.9, 0.0], "forearms": ["e0762a", 0.9, 0.0], "sleeves": ["e0762a", 0.9, 0.0],
 	"jacket": ["e08a1e", 0.8, 0.0], "trousers": ["2f3850", 0.9, 0.0], "boots": ["4a3323", 0.7, 0.0], "head": ["c98f70", 0.65, 0.0],
 	"MI_Hair_1": ["3a2a20", 0.9, 0.0], "MI_Hair_2": ["55311f", 0.9, 0.0], "MI_Eyes": ["1d1a18", 0.2, 0.0],
@@ -42,6 +42,37 @@ static func of(name: String) -> Material:
 	if not _cache.has(name):
 		_cache[name] = _make(name)
 	return _cache[name]
+
+
+## The name a material was made under.
+static func name_of(m: Material) -> String:
+	var k: Variant = _cache.find_key(m)
+	return k if k else ""
+
+
+## A tool's material with this many tune-ups fitted: hi-vis tape on the grip,
+## then a painted handle, then a polished head, then a gilded one.
+static func tuned(name: String, fitted: int) -> Material:
+	var step: int = {"grip": 1, "gun_Black": 1, "gloves": 1, "gun_Black2": 2, "handle": 2, "gun_DarkWood": 2, "iron": 3, "gun_DarkMetal": 3, "steel": 3, "gun_Metal": 3, "gun_LightMetal": 3}.get(name, 9)
+	if fitted < step:
+		return of(name)
+	var key := "%s+%d" % [name, fitted]
+	if not _cache.has(key):
+		var m := _flat(name)
+		if name == "gloves":
+			m.albedo_color = Color([ "c9a23a", "d8742c", "3d5a8c", "2b2f3d"][fitted - 1])
+		elif step == 1:
+			m.albedo_color = Color("ffc42e")
+			m.roughness = 0.7
+		elif step == 2:
+			m.albedo_color = Color("29406b")
+			m.roughness = 0.35
+		else:
+			m.albedo_color = Color("e9b44a") if fitted >= 4 and name in ["steel", "iron", "gun_Metal", "gun_LightMetal"] else m.albedo_color.lerp(Color("e4e9ee"), 0.6)
+			m.roughness = 0.38
+			m.metallic = 0.95
+		_cache[key] = m
+	return _cache[key]
 
 
 static func _make(name: String) -> Material:

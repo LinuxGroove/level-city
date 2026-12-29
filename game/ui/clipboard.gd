@@ -166,11 +166,17 @@ func _buy(id: String, how: Callable) -> void:
 		_build(id)
 
 
+func _above() -> void:
+	visible = false
+	site.look_from_above()
+
+
 func _map() -> void:
 	var m := LotMap.new()
 	m.site = site
 	m.custom_minimum_size = Vector2(WIDTH - 10, 330)
 	_list.add_child(m)
+	_list.add_child(LGUi.button("See it from above", _above, WIDTH - 10))
 	var p := Game.progress
 	for d in Catalog.BUILT:
 		var place := Catalog.district(d)

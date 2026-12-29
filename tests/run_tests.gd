@@ -624,7 +624,7 @@ func _test_a_shop_comes_down() -> void:
 	for i: int in h.structure.supports.slice(0, h.structure.needed()):
 		h.take_out(i)
 	await _frames(int(60 * (Session.COUNTDOWN + 2.5)))
-	check(h.lot.down and not h._far_mesh.visible and not h._far_out.visible, "a shop comes down, awnings and all")
+	check(h.lot.down and not h._far_mesh.visible, "a shop comes down, awnings and all")
 	site.queue_free()
 	await _frames(2)
 
@@ -862,4 +862,125 @@ func _test_screens() -> void:
 		await get_tree().process_frame
 		check(title._col.find_children("*", "Button", true, false).size() > 0, "every title page has a way back")
 	title.queue_free()
+	await _frames(2)
+
+
+# --- What it looks like ---------------------------------------------------------
+
+## Takes this many houses down in the state, without playing it.
+func _have_down(n: int, crew := 0) -> void:
+	Game.progress.levels["crew"] = crew
+	Game.progress.broken = {"mug": n * 40}
+	Game.session.clock = 5000.0
+	var lots := Game.city.in_district(0)
+	for i in n:
+		lots[i].down = true
+		lots[i].cleared_at = 4000.0
+
+
+func _test_look_follows_the_state() -> void:
+	var before := Look.of(Game.session)
+	check(before.depot == (["cones"] as Array[String]) and before.crew == 0 and before.birds == 0 and before.homes == Look.HOMES[0], "a new city has only cones")
+	Game.new_game()
+	for n: int in [1, 10, 30, 60]:
+		_have_down(n, 8)
+		var l := Look.of(Game.session)
+		check(l.depot.size() > before.depot.size() and l.homes > before.homes and l.done > before.done and l.birds >= before.birds, "%d down shows" % n)
+		before = l
+	check(before.crew == 8 and before.here == 1.0, "and the crew are there")
+	Game.progress.place = 1
+	check(Look.of(Game.session).here == 0.0, "the air is as dusty as the district you're in")
+
+
+func _test_showing_changes_nothing() -> void:
+	_have_down(52, 8)
+	var site := await _site()
+	Game.progress.notes = {"opening": true, "dot_start": true, "dot_market": true}
+	Game.set_process(false)    # Time off, so anything that changes was changed by the scenery.
+	site.player.active = false
+	var text := SaveCodec.to_text(Game.session, 0.0)
+	Game.fell.emit(Game.city.lots[0], {"building": 1.0, "buried": 0, "buried_pay": 0.0, "by_hand": 0})
+	Game.bought.emit("crew")
+	Game.progress_changed.emit()
+	site.look_from_above()
+	Fx.at.damage(Vector3.ZERO, 12)
+	Fx.at.chips(Vector3.ZERO, "metal")
+	await _frames(60)
+	site.overlook.close()
+	await _frames(3)
+	check(SaveCodec.to_text(Game.session, 0.0) == text, "the scenery leaves the game exactly as it was")
+	check(site.showing.crew.size() == 8 and site.showing.depot.has("crane") and site.showing.depot.has("office"), "and shows all there is")
+	check(site.showing.town.homes() == site.showing.look.homes, "with the town grown to match")
+	check(site.player.camera.current and site.player.active, "back down puts you back where you were")
+	Game.set_process(true)
+	site.queue_free()
+	await _frames(2)
+
+
+func _test_the_scenery_only_listens() -> void:
+	var changes := RegEx.create_from_string("\\b(tick|away|break_thing|break_glass|break_panel|settle|buy_\\w+|travel|save_game|load_game|new_game|import_code|start_again|hold)\\(|Game\\.(progress|session)\\.\\w+(\\.\\w+)*\\s*[-+*]?=[^=]|Game\\.(progress|session)\\.\\w+\\.connect")
+	for f in DirAccess.get_files_at("res://game/show"):
+		if f.ends_with(".gd"):
+			var found := changes.search(FileAccess.get_file_as_string("res://game/show/" + f))
+			check(found == null, "%s only reads%s" % [f, "" if found == null else ": " + found.get_string()])
+
+
+func _test_scenery_as_you_go() -> void:
+	var site := await _site()
+	check(site.showing.crew.size() == 0 and not site.showing.depot.has("cabin"), "nobody's there at first")
+	_have_down(12, 3)
+	Game.bought.emit("crew")
+	await _frames(60)
+	check(site.showing.crew.size() == 3 and site.showing.depot.has("cabin") and site.showing.depot.has("second_skip"), "they turn up as you buy and build")
+	site.queue_free()
+	await _frames(2)
+
+
+func _test_camera_eases_the_same_at_any_rate() -> void:
+	var ends: Array[Vector3] = []
+	for rate: int in [30, 60, 144]:
+		var c := OrbitCamera.new()
+		c.start(Vector3.ZERO, 0, 0.4, 60)
+		c.turn(Vector2(1.0, 0.2))
+		c.zoom(0.5)
+		for i in rate:
+			c.follow(1.0 / rate)
+		ends.append(c.position)
+		c.free()
+	check(ends[0].distance_to(ends[1]) < 0.01 and ends[1].distance_to(ends[2]) < 0.01, "the camera ends up in the same place at 30, 60 and 144 frames a second")
+	var c := OrbitCamera.new()
+	c.start(Vector3.ZERO, 0, 0.4, 60)
+	c.turn(Vector2(0, 50))
+	c.zoom(0.0001)
+	c.slide(Vector2(500, 500))
+	for i in 600:
+		c.follow(0.016)
+	check(c.position.y > 1.0 and c.distance >= c.reach.x - 0.1 and c.bounds.grow(0.1).has_point(Vector2(c.middle.x, c.middle.z)), "and can't go underground or get lost")
+	c.free()
+
+
+func _test_many_gardens_cost_little() -> void:
+	var draws: Array[int] = []
+	for n: int in [20, 60]:
+		Game.new_game()
+		_have_down(n)
+		var site := await _site()
+		await _frames(5)
+		draws.append(Batch.at.draws())
+		site.queue_free()
+		await _frames(3)
+	check(draws[1] < 140, "sixty gardens are %d draws" % draws[1])
+	check(draws[1] < draws[0] * 3, "and don't grow with every garden")
+
+
+func _test_numbers_run_out() -> void:
+	var fx := Fx.new()
+	add_child(fx)
+	var before := fx.get_child_count()
+	for i in 500:
+		fx.damage(Vector3.ZERO, i + 1.0)
+		fx.money(Vector3.ZERO, i + 1.0, i % 2 == 0, 1.5)
+		fx.chips(Vector3.ZERO, ["metal", "soft", "nothing"][i % 3])
+	check(fx.get_child_count() == before, "a thousand numbers use the same few labels")
+	fx.queue_free()
 	await _frames(2)

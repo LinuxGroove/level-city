@@ -5,6 +5,7 @@ extends Node
 var _out := "user://shots"
 var _only := PackedStringArray()
 var site: Site
+var _quick := false        ## For what's over in a moment.
 
 
 func _ready() -> void:
@@ -49,9 +50,10 @@ func _frames(n: int) -> void:
 
 func _save(name: String) -> void:
 	RenderingServer.render_loop_enabled = true
-	for i in 9:    # A reflection probe takes a few frames to look round.
+	for i in 2 if _quick else 9:    # A reflection probe takes a few frames to look round.
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(_out.path_join(name + ".png"))
+	_quick = false
 	print("saved ", name)
 
 
@@ -363,3 +365,101 @@ func shot_rowtools() -> void:
 	site.player.global_position = site.van.global_position + Vector3(0, 0.3, 3)
 	site.clipboard.open("tools")
 	await _frames(5)
+
+
+# --- How the place changes ------------------------------------------------------
+
+## The district with this many buildings down, and what goes with it.
+func _progressed(place: int, down: int, crew: int) -> void:
+	site.queue_free()
+	await get_tree().process_frame
+	Game.new_game()
+	Game.progress.notes = {"opening": true, "dot_start": true, "dot_market": true}
+	Game.progress.district = place
+	Game.progress.place = place
+	Game.progress.levels = {"crew": crew, "strength": 10}
+	Game.progress.broken = {"mug": down * 40}
+	Game.session.clock = 9000.0
+	var lots := Game.city.in_district(place)
+	for i in down:
+		var lot := lots[(i * 7) % lots.size()]
+		lot.down = true
+		lot.cleared_at = 9000.0 - [2000.0, 300.0, 900.0, 20.0][i % 4]
+	site = Site.new()
+	add_child(site)
+	await _frames(12)
+
+
+func _above(at: Vector3, yaw: float, pitch: float, away: float) -> void:
+	site.look_from_above()
+	site.overlook.camera.drifts = false
+	site.overlook.camera.start(at, yaw, pitch, away)
+	await _frames(6)
+
+
+func shot_above_early() -> void:
+	await _above(Vector3(-20, 0, 40), -0.6, 0.45, 105)
+
+
+func shot_above_late() -> void:
+	await _progressed(0, 45, 8)
+	await _above(Vector3(-20, 0, 40), -0.6, 0.45, 105)
+
+
+func shot_depot_early() -> void:
+	await _above(Vector3(-70, 0, 24), 1.2, 0.32, 30)
+
+
+func shot_depot_late() -> void:
+	await _progressed(0, 52, 8)
+	await _above(Vector3(-70, 0, 24), 1.2, 0.32, 30)
+
+
+func shot_crew() -> void:
+	await _progressed(0, 52, 8)
+	site.player.global_position = Vector3(-65.0, 0.1, 22)
+	site.player.face(Vector3(-71, 1.2, 18.5))
+	await _frames(20)
+
+
+func shot_hill() -> void:
+	await _progressed(0, 45, 8)
+	site.player.global_position = Vector3(-50, 0.1, 34)
+	site.player.face(Vector3(-520, 70, 330))
+	await _frames(5)
+
+
+## Drawn as it happens, since particles only move when they're drawn.
+func shot_hit() -> void:
+	_kit(["work_gloves", "axe", "pickaxe", "sledgehammer"], "sledgehammer", 6, 4182)
+	await _stand(Vector3(-2.3, 0.1, -3.9), Vector3(-2.4, 0.95, -5.1), 10)
+	RenderingServer.render_loop_enabled = true
+	for i in 3:
+		site.player.swing()
+		await _drawn(4)
+	_quick = true
+
+
+func shot_sparks() -> void:
+	_kit(["work_gloves", "axe", "pickaxe", "sledgehammer"], "sledgehammer", 14, 4182)
+	await _stand(Vector3(3, 0.1, 16.5), Vector3(0, 2.0, 5), 10)
+	RenderingServer.render_loop_enabled = true
+	var i := 0
+	for kind: String in ["metal", "glass", "wood", "cheer"]:
+		Fx.at.chips(site.player.camera.global_transform * Vector3(-1.2 + 0.8 * i, 0.2, -2.0), kind, 1.0)
+		i += 1
+		Fx.at.damage(site.player.camera.global_transform * Vector3(-1.6 + 0.8 * i, 0.1, -2.0), 9.0 * i * i)
+	_quick = true
+
+
+func _drawn(n: int) -> void:
+	for i in n:
+		await RenderingServer.frame_post_draw
+
+
+func shot_tuned() -> void:
+	_kit(["work_gloves", "axe", "pickaxe", "sledgehammer"], "sledgehammer", 14, 4182)
+	Game.progress.tools["sledgehammer"] = 4
+	Game.progress.tools["work_gloves"] = 2
+	Game.progress_changed.emit()
+	await _stand(Vector3(3, 0.1, 16.5), Vector3(0, 2.6, 5), 20)

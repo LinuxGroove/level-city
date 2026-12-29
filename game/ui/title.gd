@@ -3,7 +3,6 @@ extends Node
 
 const WIDTH := 460
 const SHADE_RIGHT := 0.46
-const VIEW := [Vector3(-58, 5.2, 4.6), Vector3(10, 5.5, -9)]
 const ABOUT := "%s is a LinuxGroove game about taking down a city that everyone has already left.\n\nThe models are by Quaternius and Kenney (CC0). It's made with Godot.\n\nWhen it starts, the game sends one anonymous launch ping: the game's id, its version and your system, with a random install number. Set DO_NOT_TRACK=1 to turn it off."
 
 const NEWS := {
@@ -13,8 +12,7 @@ const NEWS := {
 }
 
 var _col: VBoxContainer
-var _camera: Camera3D
-var _time := 0.0
+var _camera: OrbitCamera
 var _found := SaveStore.NOTHING    ## What was on the shelf.
 
 
@@ -26,17 +24,17 @@ func _ready() -> void:
 	var site := Site.new()
 	site.empty = true
 	add_child(site)
-	_camera = Camera3D.new()
-	_camera.fov = 58
-	_camera.far = 1600
-	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_camera = OrbitCamera.new()
+	_camera.bounds = Street.bounds(site.place)
 	add_child(_camera)
-	_camera.look_at_from_position(VIEW[0], VIEW[1])
+	_camera.covered = SHADE_RIGHT
+	_camera.start(Vector3(-38, 0, 14), -0.75, 0.36, 62)
 	_camera.make_current()
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var ui := Control.new()
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE    # Drags go to the camera.
 	layer.add_child(ui)
 	var shade := ColorRect.new()
 	shade.color = Color(SiteTheme.NAVY, 0.88)
@@ -57,11 +55,6 @@ func _ready() -> void:
 	_col.get_parent().anchor_right = SHADE_RIGHT
 	LGScreenFit.center(_col)
 	show_main()
-
-
-func _process(delta: float) -> void:
-	_time += delta
-	_camera.look_at_from_position(VIEW[0] + Vector3(sin(_time * 0.07) * 2.0, 0, 0), VIEW[1])
 
 
 func _clear(title := "") -> void:

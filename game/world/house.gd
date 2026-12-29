@@ -42,7 +42,6 @@ var debris: Debris
 var is_open := false
 var falling := false
 var _far_mesh: MeshInstance3D
-var _far_out: MeshInstance3D    ## What stands outside or hangs on the front.
 var _far_body: StaticBody3D
 var _inside: Node3D
 var _panels := {}          ## Panel index: its StaticBody3D.
@@ -68,8 +67,6 @@ func _ready() -> void:
 	_far_body = StaticBody3D.new()
 	_far_body.collision_layer = Layers.WORLD
 	_far_body.collision_mask = 0
-	_far_out = MeshInstance3D.new()
-	add_child(_far_out)
 	var plan := lot.get_plan()
 	Kit.box_shape(_far_body, Vector3(plan.half.x * 2, plan.tall, plan.half.y * 2), Vector3(0, plan.tall / 2, 0))
 	add_child(_far_body)
@@ -85,7 +82,7 @@ func open() -> void:
 		return
 	is_open = true
 	_far_mesh.visible = false
-	_far_out.visible = false
+	Batch.at.clear(self)
 	_body_on(_far_body, false)
 	_inside = Node3D.new()
 	add_child(_inside)
@@ -173,6 +170,8 @@ func hit(body: Node, damage: float, from: Vector3, at: Vector3, shot := false) -
 	if left > 0.0:
 		_shake(body)
 		Fx.at.dust(at, 0.35)
+		Fx.at.chips(at, row.material, 0.6)
+		Fx.at.damage(at, damage)
 		return false
 	if body.has_meta("thing"):
 		_break_thing(body.get_meta("thing"), from, shot)
@@ -251,6 +250,9 @@ func _shatter(i: int, x: Transform3D, from: Vector3, shot: bool) -> void:
 		Fx.at.dust(mid, clampf(_size(t.id).length() * 0.45, 0.25, 1.2))
 	var r := Game.session.break_thing(lot, i, shot)
 	Fx.at.money(mid, r.paid, r.clean, r.chain)
+	Fx.at.chips(mid, Catalog.thing(t.id).material, 1.0)
+	if r.clean:
+		Fx.at.chips(mid, "cheer", 0.5)
 	Fx.at.play("money", mid, -12.0, 0.9 + 0.35 * (r.chain - 1.0))
 
 
@@ -294,6 +296,7 @@ func _break_panel(i: int, from: Vector3) -> void:
 	body.queue_free()
 	_scatter(p, body.global_transform, from, 2.4)
 	Fx.at.dust(mid, 1.9, Color("c9b09a"))
+	Fx.at.chips(mid, "brick", 1.6)
 	Fx.at.play("brick", mid, 2.0, 0.8)
 	Game.session.break_panel(lot, i)
 
@@ -392,19 +395,18 @@ func _on_fell(which: Lot, result: Dictionary) -> void:
 # --- Building it -------------------------------------------------------------
 
 func _show_far() -> void:
-	_far_mesh.visible = not lot.down
-	_far_out.visible = not lot.down
+	Batch.at.clear(self)
+	_far_mesh.visible = false
 	_body_on(_far_body, not lot.down)
 	_garden.refresh()
 	if lot.down:
 		return
 	var plan := lot.get_plan()
-	var out := []
+	# What stands outside or hangs on the front.
 	for i in plan.things.size():
 		var t: Dictionary = plan.things[i]
 		if t.get("outside", false) and not lot.gone.has(i):
-			out.append([_model(t), t.xform * _model_at(t)])
-	_far_out.mesh = Kit.merged(out)
+			_batch(_model(t), t.xform * _model_at(t))
 	var key := "%s|%s|%s" % [lot.building.id, plan.family, plan.mirror]
 	var worn := not (lot.walls_gone.is_empty() and lot.glass_gone.is_empty())
 	if worn or not _far.has(key):
@@ -421,9 +423,21 @@ func _show_far() -> void:
 		var mesh := _tinted(Kit.merged(parts), plan)
 		if worn:
 			_far_mesh.mesh = mesh
+			_far_mesh.visible = true
 			return
 		_far[key] = mesh
-	_far_mesh.mesh = _far[key]
+	# A whole house looks like every other of its kind, so they're drawn
+	# together. A street has too few shops of a kind for that to pay: apart, the
+	# ones out of sight are left out.
+	if lot.district() == 0:
+		_batch(_far[key], Transform3D.IDENTITY)
+	else:
+		_far_mesh.mesh = _far[key]
+		_far_mesh.visible = true
+
+
+func _batch(mesh: Mesh, x: Transform3D) -> void:
+	Batch.at.put(self, Street.block(lot.district(), lot.number), mesh, [global_transform * x] as Array[Transform3D])
 
 
 static func _tinted(mesh: ArrayMesh, plan: HousePlan) -> ArrayMesh:

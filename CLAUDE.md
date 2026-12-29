@@ -10,12 +10,15 @@ A first person incremental game in Godot 4.7.2 (GDScript, Forward+, Jolt). It fo
 - `game/save/`: `SaveCodec` (a `Session` to text and back, versions, the copied string), `SaveStore` (which copy to read, older copies, never losing one it can't read) and `SaveShelf`/`BrowserShelf` (files, or `localStorage` in a browser).
 - `game/game.gd`: the autoload `Game` joins the `Session` to the engine: real time in, autosaves out, signals passed on.
 - `game/world/`: shows the sim. `Site` runs a district (`Progress.place`), `Street` builds the place, `House` turns a `Lot` into nodes while you're near and one merged mesh when you're not, `Debris` is a fixed pool of bodies, `Thrown` is a thing in the air, `Mats` holds every material by the name the models use.
+- `game/show/`: scenery that follows the game: `Look` works out what there should be from the `Session`, `Showing` listens to `Game` and passes it on, and `Atmosphere` (lights, air, bloom), `Depot`, `Crew`, `HillTown` and `Birds` draw it. `Batch` draws anything there are many of, and `OrbitCamera` is the view from above (title, and `Overlook` from the Map page).
 - `game/player/`, `game/ui/`: you, and the screens.
 - `addons/linuxgroove/`: the shared add-on. Don't change it here alone: a fix goes to the other games too.
 
 ## Rules of the house
 
 - `game/sim/` uses no nodes, settings or clock of its own. Screens and `game/world/` ask the `Session` to change things and listen to `Game`'s signals, never to `Game.progress` or `Game.session` directly: a load replaces both.
+- `game/show/` only reads. A new thing to see gets a number in `Look`, never a place in the save.
+- Repeated things go through `Batch.put` or `Street.many`, never one node each. Run `tools/measure.tscn` before and after.
 - To change what's saved, raise `SaveCodec.VERSION`, add a step to `_migrate` and a test with an old save. Loading must cope with any text at all.
 - Nothing respawns. Every change to the city goes in a `Lot`, so it's in the save.
 - The game's name is in `GameConfig.TITLE` and `project.godot` only.
@@ -31,6 +34,7 @@ godot --headless --path . tools/check_scripts.tscn
 godot --headless --path . --fixed-fps 60 tests/run_tests.tscn             # all, about 20 seconds
 godot --headless --path . --fixed-fps 60 tests/run_tests.tscn -- --only=_test_rules
 python3 tools/balance.py                                                  # pacing of the whole city
+godot --path . tools/measure.tscn -- --place=1                            # draw calls and triangles, early and late
 godot --path . --fixed-fps 60 tools/shots.tscn -- --out=/some/folder      # pictures of set moments
 ```
 
