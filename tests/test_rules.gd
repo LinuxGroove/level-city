@@ -395,6 +395,9 @@ func _test_buying_many_costs_the_same() -> void:
 		var a := Progress.new()
 		a.district = 1
 		a.money = 3.3e6
+		for u: Dictionary in Catalog.upgrades():
+			if u.plan != "":
+				a.plans[u.plan] = true
 		var b := a.imagine()
 		b.money = a.money
 		for u: Dictionary in Catalog.upgrades():

@@ -67,7 +67,7 @@ func _spend_freely(p: Progress) -> void:
 		var cheapest := INF
 		var what := Callable()
 		for u: Dictionary in Catalog.upgrades():
-			if not p.maxed(u.id) and p.upgrade_price(u.id) < cheapest:
+			if not p.maxed(u.id) and p.upgrade_open(u.id) and p.upgrade_price(u.id) < cheapest:
 				cheapest = p.upgrade_price(u.id)
 				what = p.buy_upgrade.bind(u.id)
 		for t: Dictionary in Catalog.tools():

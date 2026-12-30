@@ -32,7 +32,10 @@ func _test_boosts_add_up() -> void:
 		var awards := {}
 		for a: String in c.awards:
 			awards[a] = true
-		var got := Boosts.of(c.levels, awards, c.perks, c.surge)
+		var plans := {}
+		for a: String in c.plans:
+			plans[a] = true
+		var got := Boosts.of(c.levels, awards, c.perks, c.surge, plans)
 		for k: String in c.boosts:
 			wrong += 0 if near(got[k], c.boosts[k]) else 1
 		var career := Career.new()
@@ -40,7 +43,7 @@ func _test_boosts_add_up() -> void:
 		wrong += 0 if career.points_for(c.done) == int(c.points) else 1
 	check(cases.size() >= 80 and wrong == 0, "%d boosts differ from the balance script" % wrong)
 	check(int(Catalog.data().built) == Catalog.BUILT and Catalog.data().not_yet == Catalog.NOT_YET, "and it plays the districts the game has")
-	for list: Array in [Catalog.awards(), Catalog.perks(), Catalog.upgrades()]:
+	for list: Array in [Catalog.awards(), Catalog.perks(), Catalog.upgrades(), Catalog.plans()]:
 		for row: Dictionary in list:
 			for k: String in row.get("gives", row.get("mark", {})):
 				check(Catalog.data().boosts.has(k), "%s gives a boost there is" % row.name)

@@ -19,6 +19,10 @@ signal awarded(award: Dictionary)
 signal said(who: String, text: String)
 ## The crew finished off a building in a district you've moved on from.
 signal mopped(lot: Lot)
+## Machines finished off a building somewhere else.
+signal wrecked(lot: Lot)
+## There's more in `away_work` to tell you about.
+signal worked_away
 ## There's more in `sorted` to tell you about.
 signal rubble_sorted
 
@@ -42,6 +46,8 @@ var _seen := 0.0           ## Unix time up to which everything's been counted.
 var _couldnt := false
 ## What the crew made from the rubble while you were away, till it's been told.
 var sorted := 0.0
+## And what the machines brought down: [buildings, money].
+var away_work := [0, 0.0]
 
 
 func _ready() -> void:
@@ -65,9 +71,12 @@ func _use(s: Session, seen: float) -> void:
 	s.warned.connect(warned.emit)
 	s.fell.connect(_on_fell)
 	s.mopped.connect(mopped.emit)
+	s.wrecked.connect(wrecked.emit)
+	s.worked_away.connect(_on_worked_away)
 	s.rubble_sorted.connect(_on_rubble_sorted)
 	s.answered.connect(_on_answered)
 	sorted = 0.0
+	away_work = [0, 0.0]
 	s.progress.changed.connect(progress_changed.emit)
 	s.surge.changed.connect(surge_changed.emit)
 	s.surge.job_offered.connect(job_offered.emit)
@@ -103,6 +112,11 @@ func _on_fell(lot: Lot, result: Dictionary) -> void:
 func _on_rubble_sorted(amount: float) -> void:
 	sorted += amount
 	rubble_sorted.emit()
+
+
+func _on_worked_away(buildings: int, amount: float) -> void:
+	away_work = [away_work[0] + buildings, away_work[1] + amount]
+	worked_away.emit()
 
 
 func _on_answered(k: int, paid: float, found: bool) -> void:

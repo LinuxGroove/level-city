@@ -31,6 +31,8 @@ var crew := 0
 var busy := 1.0            ## How fast the crew work.
 var homes := 0             ## Lit houses in New Saltmere.
 var birds := 0
+var machines: Array[String] = []   ## The kinds you own, the biggest first.
+var work_at := -1          ## The number of the lot they're on, if it's in this district.
 
 
 static func of(session: Session) -> Look:
@@ -57,6 +59,12 @@ static func of(session: Session) -> Look:
 	l.bricks = mini(24, ceili(l.down / 2.0))
 	l.skip_full = clampf(fmod(l.things, 400.0) / 400.0 + (0.15 if l.things > 0 else 0.0), 0.0, 1.0)
 	l.crew = p.crew()
+	for m: Dictionary in Catalog.machines():
+		if p.machine(m.id) > 0:
+			l.machines.push_front(m.id)
+	var on := session.working_on()
+	if on and on.district() == p.place:
+		l.work_at = on.number
 	l.busy = 1.0 + 0.05 * l.crew
 	# Quick at first, so the first few houses show on the hill.
 	l.homes = roundi(lerpf(HOMES[0], HOMES[1], sqrt(l.done)))

@@ -18,6 +18,9 @@ import multiprocessing
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from firm import MACHINES, PLANS, ROW, Firm  # noqa: E402
+
 FUR, FOOD, CAR = "Furniture Kit", "Food Kit", "Car Kit"
 ROADS, IND = "City Kit - Roads", "City Kit - Industrial"
 MKT, ARC, FAC = "Mini Market", "Mini Arcade", "Factory Kit"
@@ -201,7 +204,8 @@ TUNE = 1.18
 # mark: each time a level reaches a multiple of `every`, something multiplies.
 # Inside one district income is level, so prices that multiply come further and
 # further apart. The Depot is there for that: dear to start, slow to rise.
-# name, first price, price growth, levels, what a level does, (every, what, by, in words), district it starts in
+# name, first price, price growth, levels, what a level does, (every, what, by, in words), district it starts in,
+# and the plan that brings it, if one does
 UPGRADES = [
     ("Strength", 10, 1.58, 40, "+1 Strength and +9% damage", (10, "damage", 0.20, "20% more damage"), 0),
     ("Swing speed", 12, 1.55, 40, "+2% swings a second", (10, "speed", 0.08, "8% more swings"), 0),
@@ -211,7 +215,12 @@ UPGRADES = [
     ("Salvage rate", 35, 1.93, 28, "+8% money for everything", (7, "pay", 0.12, "12% more money"), 0),
     ("Crew", 6_000, 6.60, 8, "one more worker, each adding 7% of your own rate", (4, "pay", 0.10, "10% more money"), 1),
     ("Depot", 25_000, 1.15, 120, "+2% money for everything", (10, "pay", 0.08, "8% more money"), 1),
+    ("Aftershock", 3_000, 2.30, 10, "+3% chance that a thing you break shakes the next one loose", (5, "damage", 0.15, "15% more damage"), 0, "Loose joints"),
+    ("Foremen", 9_000, 1.75, 40, "+4% speed for every machine", (5, "plant", 0.20, "20% faster machines"), 0, "Site office"),
+    ("Dominoes", 130_000, 4.20, 8, "+4% chance that a falling building takes next door with it", (4, "domino", 0.04, "4% more on top"), 1, "Party walls"),
 ]
+# What a level of those does, for the ones that are boosts themselves.
+LEVEL_GIVES = {"Aftershock": {"aftershock": 0.03}, "Foremen": {"plant": 0.04}, "Dominoes": {"domino": 0.04}}
 UP = {u[0]: i for i, u in enumerate(UPGRADES)}
 
 # --- What lasts from city to city ---------------------------------------------
@@ -219,8 +228,10 @@ UP = {u[0]: i for i, u in enumerate(UPGRADES)}
 # What a boost starts from. The ones at 1.0 are multipliers: what each source
 # gives is added up within the source, and the sources multiply. The rest add.
 BOOSTS = {"pay": 1.0, "damage": 1.0, "speed": 1.0, "pace": 1.0, "price": 1.0, "job_wait": 1.0, "supports": 1.0,
+          "plant": 1.0, "machine_price": 1.0, "plan_price": 1.0, "heavy": 1.0, "throw": 1.0, "reach": 1.0, "bag": 1.0, "reload": 1.0,
           "strength": 0, "crew": 0, "clean_pay": 5, "chain_max": 2.0, "chain_time": 3.0, "surge_time": 20.0,
-          "keep": 0.25, "clearance": 0.50, "tune_ups": 4, "start_tools": 0}
+          "keep": 0.25, "clearance": 0.50, "tune_ups": 4, "start_tools": 0,
+          "hits": 0, "clean": 0, "aftershock": 0, "domino": 0, "fall_time": 6.0, "tidy": 0.25, "haul": 0.50, "night": 0, "job_bonus": 0.5}
 
 # Awards last for good, and each gives a little for ever.
 # name, what's counted, how many, what it gives, in words
@@ -251,6 +262,13 @@ AWARDS = [
     ("Eight figures", "earned", 10_000_000, {"pay": 0.04}, "Earn $10 million in all"),
     ("Second city", "cities", 1, {"damage": 0.05}, "Sign for another city"),
     ("Five cities", "cities", 5, {"pay": 0.10}, "Sign for five more cities"),
+    ("Hands off", "wrecked", 10, {"plant": 0.05}, "10 buildings down by machine"),
+    ("Runs itself", "wrecked", 150, {"plant": 0.10}, "150 buildings down by machine"),
+    ("Big operator", "wrecked", 1_000, {"plant": 0.15}, "1,000 buildings down by machine"),
+    ("Works on paper", "plans", 10, {"pay": 0.03}, "Buy 10 plans in one city"),
+    ("Drawn up in full", "plans", 33, {"pay": 0.08}, "Buy every plan in one city"),
+    ("Next door too", "dominoes", 1, {"damage": 0.03}, "A building taken by next door"),
+    ("Down the street", "dominoes", 25, {"plant": 0.10}, "25 buildings taken by next door"),
 ]
 
 # When most of a city is down you can sign for the next. You leave your money,
@@ -272,7 +290,9 @@ PERKS = [
     ("Knows the way", "Firm", 2, 1, 4, "Old hands", {"pace": 0.08}, "8% quicker on your feet"),
     ("Second wind", "Firm", 2, 1, 3, "Old hands", {"surge_time": 5.0}, "Surges last 5 seconds longer"),
     ("Dot's diary", "Firm", 2, 2, 2, "Old hands", {"job_wait": -0.20}, "Rush jobs come 20% sooner"),
-    ("Seasoned", "Firm", 3, 1, 9_999, "Second wind", {"pay": 0.10, "damage": 0.10}, "+10% money and damage, as often as you like"),
+    ("Seasoned", "Firm", 3, 1, 9_999, "Second wind", {"pay": 0.10, "damage": 0.10, "plant": 0.10}, "+10% money, damage and machine speed, as often as you like"),
+    ("Plant on call", "Firm", 2, 1, 5, "Old hands", {"plant": 0.30}, "Every machine is 30% faster"),
+    ("Drawings on file", "Trade", 2, 1, 4, "Good name", {"plan_price": -0.15}, "Plans cost 15% less"),
 ]
 START_TOOLS = ["Work gloves", "Axe", "Pickaxe"]
 # Every city pays and charges CITY_MONEY times the one before, and is tougher by
@@ -291,9 +311,9 @@ POINTS_BEND = 1.2
 # A surge: break this many things with the chain full and everything pays and
 # moves faster for a while (surge_time above). It can't fill during one.
 SURGE = {"breaks": 25, "pay": 1.0, "speed": 0.30, "pace": 0.15}
-# A rush job from Dot: so many of a thing against the clock. It pays `bonus` of
+# A rush job from Dot: so many of a thing against the clock. It pays job_bonus of
 # whatever you earned on it again, and starts a surge `surge` times as long.
-JOBS = {"wait": 240.0, "awake": 45.0, "from": 60, "bonus": 0.5, "surge": 1.5,
+JOBS = {"wait": 240.0, "awake": 45.0, "from": 60, "surge": 1.5,
         "kinds": [{"id": "things", "count": 15, "seconds": 60}, {"id": "material", "count": 8, "seconds": 75},
                   {"id": "building", "count": 1, "seconds": 180}]}
 
@@ -303,7 +323,7 @@ def points(done, city):
     return int(sum(POINTS * d ** POINTS_BEND for d in done) * (1 + POINTS_MORE * (city - 1)) + 1e-6)
 
 
-def boosts(levels, awards=(), perks=None, surge=False):
+def boosts(levels, awards=(), perks=None, surge=False, plans=()):
     """Every boost there is, from all the places they come from."""
     out = dict(BOOSTS)
 
@@ -315,6 +335,10 @@ def boosts(levels, awards=(), perks=None, surge=False):
         every, what, by, _ = u[5]
         for _ in range(n // every):
             give({what: by})
+        if n and u[0] in LEVEL_GIVES:
+            give({k: v * n for k, v in LEVEL_GIVES[u[0]].items()})
+    for p in plans:
+        give(ROW[p][5])
     for source in ([a[3] for a in AWARDS if a[0] in awards],
                    [{k: v * n for k, v in p[6].items()} for p in PERKS for n in [(perks or {}).get(p[0], 0)] if n]):
         total = {}
@@ -352,7 +376,7 @@ class Career:
     # What to want first. Seasoned takes what's left, for ever.
     WANTS = ["Good name", "Own gloves", "Old hands", "Old muscle", "Rhythm", "Good name", "Read the walls", "Knows the way", "Old muscle",
              "Read the walls", "Knows the way", "Own gloves", "Trade prices", "Read the walls", "Second wind", "Good name", "Knows the way",
-             "Old hands", "Trade prices", "Read the walls", "Knows the way", "Old muscle", "Fifth tune-up", "Own gloves", "Good name"]
+             "Plant on call", "Old hands", "Trade prices", "Read the walls", "Knows the way", "Old muscle", "Plant on call", "Drawings on file", "Fifth tune-up", "Own gloves", "Good name", "Plant on call"]
 
     def __init__(self):
         self.city, self.points, self.perks, self.awards, self.stats = 1, 0, {}, set(), {}
@@ -384,13 +408,14 @@ class Career:
             self.perks[want] = have + 1
 
 
-class Bot:
+class Bot(Firm):
     """Works through the city one building at a time: strips what is worth
     stripping, brings the shell down if it can, and moves on if it can't."""
 
     def __init__(self, walk=1.0, skill=1.0, guns=True, districts=6, career=None):
         self.career = career or Career()
         self.lv = [0] * len(UPGRADES)
+        self.start_firm()
         self.scale = min(CITY_MONEY ** (self.career.city - 1), CITY_MONEY_MOST)
         self.tough = 1 + CITY_TOUGH * (self.career.city - 1)
         self.for_sale = [k for k in range(len(TOOLS)) if TOOLS[k][7] < districts and (guns or not TOOLS[k][9])
@@ -432,9 +457,9 @@ class Bot:
 
     def boost(self, lv):
         """boosts() for these levels, worked out once for each set of awards."""
-        key = (tuple(lv), len(self.career.awards))
+        key = (tuple(lv), len(self.career.awards), len(self.plans), "".join(self.plans[-1:]))
         if key not in self.known:
-            self.known[key] = boosts(lv, self.career.awards, self.career.perks)
+            self.known[key] = boosts(lv, self.career.awards, self.career.perks, plans=self.plans)
         return self.known[key]
 
     def cost(self, price):
@@ -451,13 +476,13 @@ class Bot:
 
     def quick(self, r, n, lv, tools, up):
         """seconds(), remembered: most purchases don't change how long most things take."""
-        key = (lv[0] + up["strength"], lv[1], lv[2], lv[3], up["damage"], up["speed"], up["pace"], up["supports"], tuple(tools), tuple(self.tuned))
+        key = (lv[0] + up["strength"], lv[1], lv[2], lv[3], up["damage"], up["speed"], up["pace"], up["supports"], up["hits"], up["aftershock"], tuple(tools), tuple(self.tuned))
         if key != self.quick_for:
             self.quick_for = key
             if len(self.quick_by) > 400:
                 self.quick_by.clear()
             self.quick_now = self.quick_by.setdefault(key, {})
-        n = min(n, self.widest + lv[2])    # A swing can't catch more than this.
+        n = min(n, self.widest + lv[2] + int(up["hits"]))    # A swing can't catch more than this.
         what = (r[0], n)
         if what not in self.quick_now:
             self.quick_now[what] = self.seconds(r, n, lv, tools)
@@ -490,7 +515,7 @@ class Bot:
                 # A wider swing catches neighbours, but rooms aren't solid
                 # furniture: count the square root of the extra.
                 step = WALK * foot * (GUN_WALK if gun else 1)
-                dt = max(MIN_DT, step + swings / sps) / min(area + lv[2], n) ** 0.5
+                dt = max(MIN_DT, step + swings / sps) / min(area + lv[2] + up["hits"], n) ** 0.5 / (1 + up["aftershock"])
             pay = GUN_PAY if gun else 1.0
             if best is None or pay / dt > best[1] / best[0]:
                 best = (dt, pay)
@@ -503,7 +528,7 @@ class Bot:
         """What a dollar's worth pays. The crew's share is money, not time."""
         up = self.boost(lv)
         return (self.scale * (1 + (CHAIN - 1) * (up["chain_max"] - 1)) * (1 + (SURGES - 1) * up["surge_time"] / 20) * up["pay"]
-                * (1 + 0.08 * lv[5]) * (1 + 0.02 * lv[7]) * (1 + 0.005 * lv[4] * (up["clean_pay"] - 1)) * (1 + 0.07 * (lv[6] + up["crew"])))
+                * (1 + 0.08 * lv[5]) * (1 + 0.02 * lv[7]) * (1 + (0.005 * lv[4] + up["clean"]) * (up["clean_pay"] - 1)) * (1 + 0.07 * (lv[6] + up["crew"])))
 
     def plan(self, lot, lv, tools):
         """(money a second, [item indexes to strip, best first], collapse?)"""
@@ -558,12 +583,13 @@ class Bot:
         self.open = self.options()
         while True:
             now = self.income()
-            choices = []
+            made = self.takings()
+            choices = self.firm_choices()
             for i, u in enumerate(UPGRADES):
-                if self.lv[i] < u[3] and self.district >= u[6]:
+                if self.lv[i] < u[3] and self.district >= u[6] and (len(u) < 8 or u[7] in self.plans):
                     lv = list(self.lv)
                     lv[i] += 1
-                    choices.append((self.price(i), self.income(lv) - now, "up", i))
+                    choices.append((self.price(i), self.income(lv) - now + (self.takings(lv) - made if made else 0.0), "up", i))
             nxt = [k for k in self.for_sale if k not in self.tools and TOOLS[k][7] <= self.district]
             for k in nxt[:2]:
                 choices.append((self.cost(TOOLS[k][1]), max(self.income(None, self.tools + [k]) - now, now * 0.25), "tool", k))
@@ -592,7 +618,7 @@ class Bot:
                 self.broke = max(self.broke, self.t - self.broke_from)
             # Shortest payback, counting the wait to afford it.
             cost, _, what, i = min(choices, key=lambda c: c[0] / max(c[1], now * 0.004, 1e-9)
-                                   + max(0, c[0] - self.money) / max(now, 1e-9))
+                                   + max(0, c[0] - self.money) / max(now + made, 1e-9))
             if cost > self.money:
                 self.goal = cost
                 return
@@ -600,6 +626,13 @@ class Bot:
             if what == "up":
                 self.lv[i] += 1
                 self.buy("%s %d" % (UPGRADES[i][0], self.lv[i]))
+            elif what == "machine":
+                self.plant[i] += 1
+                self.buy("%s %d" % (MACHINES[i][0], self.plant[i]))
+            elif what == "plan":
+                self.plans.append(i)
+                self.career.stats["plans"] = max(self.career.stats.get("plans", 0), len(self.plans))
+                self.buy("PLAN " + i)
             elif what == "tune":
                 self.tuned[i] += 1
                 self.buy("Tune-up %s %d" % (TOOLS[i][0], self.tuned[i]))
@@ -636,13 +669,28 @@ class Bot:
             if not old:
                 return
             lot = old[0]
-            worth = lot[0][8] + sum(ITEMS[i][8] * n for i, n in lot[1].items())
-            got = MOP_UP_PAY * worth * self.pay(self.lv)
-            self.money += got
-            self.earned += got
             self.mopped += 1
-            self.gone[lot[0][5]] += worth
-            self.lots.remove(lot)
+            self.flatten(lot, MOP_UP_PAY)
+
+    def lot_worth(self, lot):
+        return lot[0][8] + sum(ITEMS[i][8] * n for i, n in lot[1].items())
+
+    def chainless(self):
+        """What pay() counts for the chain, which nobody but you keeps up."""
+        return 1 + (CHAIN - 1) * (self.boost(self.lv)["chain_max"] - 1)
+
+    def flatten(self, lot, share, inside=None):
+        """A building that went without the bot: `share` of its worth, and of what's inside."""
+        worth = self.lot_worth(lot)
+        got = (lot[0][8] * share + (worth - lot[0][8]) * (share if inside is None else inside)) * self.pay(self.lv) / self.chainless()
+        self.money += got
+        self.earned += got
+        self.count("earned", got)
+        self.count("buildings")
+        self.gone[lot[0][5]] += worth
+        if self.gone[lot[0][5]] >= 0.999 * self.total[lot[0][5]]:
+            self.count("districts")
+        self.lots.remove(lot)
 
     def play(self, limit=100 * 3600, until=1.0):
         """Plays until the last district is `until` of the way down, or it's all gone."""
@@ -656,6 +704,7 @@ class Bot:
                 self.shop()
                 since = 0
             since += 1
+            self.run_firm()
             self.mop_up()
             if not self.lots:
                 break
@@ -694,6 +743,7 @@ class Bot:
                     self.earn(ITEMS[i], n, 0, self.boost(self.lv)["keep"])
                 self.lots.remove(self.here)
                 self.here = None
+                self.domino(r[5])
             if r[0] not in firsts:
                 firsts.add(r[0])
                 self.log.append((self.t, "first " + r[0]))
@@ -766,7 +816,10 @@ BOTS = {"steady": (1.0, 1.0, True), "quick": (0.7, 1.15, True), "slow": (1.8, 0.
 # lull is more than this between two purchases, saving up or not. Neither counts
 # once a tenth of the last district is all that's left.
 WALL = 15
-LULL = 20
+LULL = 15
+# The whole point of the firm is that it snowballs: each district has to take the
+# steady bot less time than the one before, give or take this share.
+SNOWBALL = 0.10
 # Cities differ a little in where the last few purchases fall, so one may take
 # this share longer than the one before.
 WOBBLE = 0.02
@@ -842,6 +895,13 @@ def main():
             if not done or b.yard or b.broke > WALL * 60 or max(b.gaps)[0] > LULL * 60:
                 ok = False
                 print("FAIL  stuck, over %d minutes unable to buy anything, or over %d between purchases" % (WALL, LULL))
+            starts = [0.0] + [t for t, what in b.log if what.startswith("DISTRICT")] + [b.t]
+            took = [y - x for x, y in zip(starts, starts[1:])]
+            print("  minutes in each district: %s; %d buildings brought down by machines, %s" % (
+                " ".join("%.0f" % (s / 60) for s in took), b.wrecked, ", ".join("%d %s" % (n, m[0].lower()) for n, m in zip(b.plant, MACHINES))))
+            if label == "steady" and any(y > x * (1 + SNOWBALL) for x, y in zip(took, took[1:])):
+                ok = False
+                print("FAIL  it doesn't speed up as it goes")
         for label, until, rows in chains.get():
             print("\n%s bot, city after city, leaving each at %d%% of the last district:" % (label, until * 100))
             for city, done, t, gap, gained, perks, awards, earned in rows:
@@ -855,7 +915,7 @@ def main():
                 print("FAIL  a later city takes longer than the one before")
         for city, done, t, seasoned, earned in far.get():
             print("city %d: %s in %s with Seasoned %d, $%s" % (city, "down" if done else "NOT FINISHED", clock(t), seasoned, short(earned)))
-            ok = ok and done and t < 6 * 3600
+            ok = ok and done and t < 1.5 * 3600
     print("\nall good" if ok else "\nFAIL")
     return ok
 

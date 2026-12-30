@@ -6,6 +6,8 @@ extends Control
 const LINES := {
 	"me": [[Vector2(2, 9), Vector2(10, 2), Vector2(18, 9)], [Vector2(2, 17), Vector2(10, 10), Vector2(18, 17)]],
 	"tools": [[Vector2(3, 18), Vector2(12, 8)], [Vector2(6, 3), Vector2(17, 13)], [Vector2(9, 1), Vector2(19, 10)]],
+	"machines": [[Vector2(1, 17), Vector2(12, 17)], [Vector2(2, 13), Vector2(11, 13), Vector2(11, 6), Vector2(5, 6), Vector2(2, 13)], [Vector2(11, 9), Vector2(15, 3), Vector2(19, 9), Vector2(17, 13)]],
+	"plans": [[Vector2(3, 2), Vector2(17, 2), Vector2(17, 18), Vector2(3, 18), Vector2(3, 2)], [Vector2(7, 14), Vector2(7, 8), Vector2(13, 8), Vector2(13, 14)], [Vector2(5, 14), Vector2(15, 14)]],
 	"notes": [[Vector2(2, 4), Vector2(18, 4), Vector2(18, 16), Vector2(2, 16), Vector2(2, 4)], [Vector2(2, 5), Vector2(10, 11), Vector2(18, 5)]],
 	"map": [[Vector2(2, 4), Vector2(7, 2), Vector2(13, 5), Vector2(18, 2), Vector2(18, 16), Vector2(13, 18), Vector2(7, 15), Vector2(2, 18), Vector2(2, 4)], [Vector2(7, 2), Vector2(7, 15)], [Vector2(13, 5), Vector2(13, 18)]],
 	"awards": [[Vector2(5, 2), Vector2(15, 2), Vector2(14, 9), Vector2(10, 12), Vector2(6, 9), Vector2(5, 2)], [Vector2(10, 12), Vector2(10, 18)], [Vector2(5, 18), Vector2(15, 18)]],

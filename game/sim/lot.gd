@@ -14,6 +14,7 @@ var gone := {}              ## HousePlan thing index: true.
 var walls_gone := {}        ## HousePlan panel index: true.
 var glass_gone := {}        ## HousePlan panel index: true.
 var out := {}               ## Thing index: true while it's in your hands or in the air. Not saved.
+var wrecked := false        ## Brought down, or about to be, by machines.
 var down := false
 var cleared_at := -1.0      ## Session.clock when it came down; -1 before.
 var plan: HousePlan
@@ -74,7 +75,10 @@ func touched() -> bool:
 
 
 func to_dict() -> Dictionary:
-	return {"gone": gone.keys(), "walls": walls_gone.keys(), "glass": glass_gone.keys(), "down": down, "cleared": cleared_at}
+	var out := {"gone": gone.keys(), "walls": walls_gone.keys(), "glass": glass_gone.keys(), "down": down, "cleared": cleared_at}
+	if wrecked and not down:
+		out.wrecked = true    # Only matters till it's been paid for.
+	return out
 
 
 ## `now` is the city's clock.
@@ -84,6 +88,7 @@ func from_dict(d: Dictionary, now: float) -> void:
 	walls_gone = _set_of(d.get("walls"), p.panels.size())
 	glass_gone = _set_of(d.get("glass"), p.panels.size())
 	down = d.get("down") is bool and d.down
+	wrecked = d.get("wrecked") is bool and d.wrecked
 	cleared_at = SaveCodec.number(d, "cleared", -1.0, -1.0, now)
 	if down and cleared_at < 0.0:
 		cleared_at = now

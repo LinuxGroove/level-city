@@ -51,6 +51,9 @@ const STAIRS_RUN := 2.95
 const STAIRS_Z := -1.1
 const STAIRS_WIDE := 1.0
 ## Panels that go when the building does, and not before.
+## How far a break can shake something else loose, and how long that takes.
+const SHAKES := 4.0
+const SHAKES_AFTER := 0.14
 const HELD_UP := ["floor", "roof", "post", "cornice", "mass"]
 
 static var _far := {}
@@ -309,6 +312,25 @@ func _shatter(i: int, x: Transform3D, from: Vector3, shot: bool) -> void:
 	if r.clean:
 		Fx.at.chips(mid, "cheer", 0.5)
 	Fx.at.play("money", mid, -12.0, 0.9 + 0.35 * (r.chain - 1.0))
+	if r.get("again", false):
+		create_tween().tween_callback(_aftershock.bind(mid)).set_delay(SHAKES_AFTER)
+
+
+## One break shakes another loose: the nearest thing you could have broken.
+func _aftershock(from: Vector3) -> void:
+	if not is_open or falling:
+		return
+	var best := -1
+	var how := SHAKES
+	for i: int in _things:
+		var far := middle_of(_things[i]).distance_to(from)
+		if far < how and not keeping(i) and Game.progress.owned_tool_for(Catalog.thing(lot.plan.things[i].id)) != "":
+			how = far
+			best = i
+	if best >= 0:
+		Fx.at.dust(middle_of(_things[best]), 0.8)
+		Fx.at.play(Fx.sound_for(Catalog.thing(lot.plan.things[best].id).material), middle_of(_things[best]), -3.0, 0.8)
+		_break_thing(best, from)
 
 
 ## What stood on something that broke falls to the floor, and breaks if you
@@ -477,6 +499,13 @@ func _on_fell(which: Lot, result: Dictionary) -> void:
 		falling = false
 		_show_far()
 		fell.emit(self, result))
+
+
+## It went while you were away: there's just nothing there.
+func gone() -> void:
+	if falling or is_open:
+		return
+	_show_far()
 
 
 # --- Building it -------------------------------------------------------------

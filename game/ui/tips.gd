@@ -35,6 +35,39 @@ static func tool(id: String, want: int) -> Dictionary:
 	return _tip("%s  +%d > +%d" % [t.name, p.tools[id], after.tools[id]], "", after, deal.price, before)
 
 
+static func machine(id: String, want: int) -> Dictionary:
+	var p := Game.progress
+	var m := Catalog.machine(id)
+	var had := p.machine(id)
+	if had >= int(Catalog.data().machine.most):
+		return {"title": m.name, "text": "There's no more room in the yard."}
+	var deal := p.machine_deal(id, want)
+	var after := p.imagine()
+	after.machines[id] = had + int(deal.count)
+	return _tip("%s  %d > %d" % [m.name, had, after.machine(id)], "Works through the city by itself.", after, deal.price)
+
+
+static func plan(id: String) -> Dictionary:
+	var p := Game.progress
+	var k := Catalog.plan(id)
+	var after := p.imagine()
+	after.plans[id] = true
+	var out := _tip(k.name, "", after, p.plan_price(id))
+	var news := brings(id)
+	if not news.is_empty():
+		out.notes = [["Puts on sale: %s" % ", ".join(news), SiteTheme.YELLOW]]
+	return out
+
+
+## What a plan puts on sale.
+static func brings(id: String) -> Array[String]:
+	var out: Array[String] = []
+	for row: Dictionary in Catalog.machines() + Catalog.upgrades():
+		if row.plan == id:
+			out.append(row.name)
+	return out
+
+
 static func perk(id: String, want: int) -> Dictionary:
 	var c := Game.session.career
 	var k := Catalog.perk(id)
@@ -63,11 +96,17 @@ static func _tip(title: String, text: String, after: Progress, price: float, bef
 	var was := Forecast.pace(before, here)
 	var gain := Forecast.pace(after, here) / was - 1.0 if was > 0.0 else 0.0
 	if price >= 0.0:
-		notes.append_array(_return(price, s.a_minute(), gain))
+		notes.append_array(_return(price, s.a_minute(), gain, (after.machine_pay() - before.machine_pay()) * 60.0, before.machine_pay() * 60.0))
 	return {"title": title, "text": text, "rows": Forecast.changes(before, after), "notes": notes}
 
 
-static func _return(price: float, a_minute: float, gain: float) -> Array:
+## `gain` is on what you make yourself; `more` is what the machines would add a
+## minute to the `machines` they make now.
+static func _return(price: float, a_minute: float, gain: float, more := 0.0, machines := 0.0) -> Array:
+	if more > 0.0:
+		more += maxf(0.0, a_minute - machines) * maxf(0.0, gain)
+		return [["About %s more a minute" % Num.money(more), SiteTheme.GREEN],
+			["Pays for itself in %s" % minutes(price / more), SiteTheme.GREEN]]
 	if gain < 0.0005:
 		return [["You wouldn't earn any faster here for it.", SiteTheme.DIM.lightened(0.25)]]
 	if a_minute <= 0.0:

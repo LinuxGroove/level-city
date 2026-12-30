@@ -12,15 +12,17 @@ signal closed
 const PAGES: Array[Dictionary] = [
 	{"id": "me", "name": "Upgrades", "side": "left", "tip": "Make yourself better at it"},
 	{"id": "tools", "name": "Tools", "side": "left", "tip": "New tools, and tune-ups for the ones you have"},
+	{"id": "machines", "name": "Machines", "side": "left", "tip": "They wreck the city by themselves"},
 	{"id": "notes", "name": "Notes", "side": "left", "tip": "Cards the residents left, and what they wanted"},
 	{"id": "map", "name": "Map", "side": "left", "tip": "The lots, the districts and their permits"},
+	{"id": "plans", "name": "Plans", "side": "right", "tip": "Bought once: new ways to work, and new things to buy"},
 	{"id": "name", "name": "Reputation", "side": "right", "tip": "Sign for another city, and what your name gets you"},
 	{"id": "awards", "name": "Awards", "side": "right", "tip": "What you've done, and what it's worth for good"},
 	{"id": "settings", "name": "Settings", "side": "right", "tip": "Sound, graphics and your saves"},
 ]
 const AMOUNTS := [[1, "1x"], [10, "10x"], [100, "100x"], [Deal.MOST, "Max"]]
 ## Pages where you can buy more than one at a time.
-const BY_THE_LOT := ["me", "tools", "name"]
+const BY_THE_LOT := ["me", "tools", "machines", "name"]
 const WIDTH := 420
 const INSIDE := 382
 const TOP := 120
@@ -220,7 +222,7 @@ func _process(delta: float) -> void:
 
 
 func refresh() -> void:
-	_purse.text = "%d to spend" % Game.session.career.points if page == "name" else ""
+	_purse.text = Num.money(Game.progress.money) if page in ["plans"] else "%d to spend" % Game.session.career.points if page == "name" else ""
 	for c in _cards:
 		c.refresh()
 
@@ -268,6 +270,10 @@ func _build() -> void:
 			_me()
 		"tools":
 			_tools()
+		"machines":
+			FirmPages.machines(self)
+		"plans":
+			FirmPages.plans(self)
 		"notes":
 			_notes()
 		"map":
@@ -286,8 +292,10 @@ func _build() -> void:
 	LGUi.focus_first(_list)
 
 
-func _card(id: String, offer: Callable, buy: Callable, tip := Callable()) -> BuyCard:
+## `sells` is off for a card that only tells you something.
+func _card(id: String, offer: Callable, buy: Callable, tip := Callable(), sells := true) -> BuyCard:
 	var c := BuyCard.make(id, offer, buy, tip)
+	c.button.visible = sells
 	_cards.append(c)
 	return c
 
@@ -530,7 +538,7 @@ func _sign() -> void:
 	var most := s.career.points_for(range(Catalog.BUILT).map(func(_d: int) -> float: return 1.0))
 	for line: String in [
 			"You get %d reputation." % now + (" With all of this city down it would be %d." % most if most > now else ""),
-			"You leave behind your money, upgrades and tools, and whatever's still standing here.",
+			"You leave behind your money, upgrades, tools, machines and plans, and whatever's still standing here.",
 			"You keep your reputation, perks and awards.",
 			"The next city is whole. It pays and charges %s times as much, and its walls are a little tougher." % Num.plain(Catalog.data().city.money)]:
 		_note(line, SiteTheme.TEXT, 18)

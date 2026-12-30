@@ -112,21 +112,25 @@ func _process(delta: float) -> void:
 		_hang(to)
 
 
-## Bends the boom and stick so the teeth are at `teeth`.
 func _reach(teeth: Vector3) -> void:
-	var flat := Vector3(teeth.x - FOOT.x, 0, teeth.z - FOOT.z).normalized()
+	bend(_parts.boom, _parts.stick, _parts.bucket, FOOT, teeth)
+
+
+## Bends a boom that stands on `foot`, and its stick, so the teeth are at `teeth`.
+static func bend(boom: Node3D, stick: Node3D, bucket: Node3D, foot: Vector3, teeth: Vector3) -> void:
+	var flat := Vector3(teeth.x - foot.x, 0, teeth.z - foot.z).normalized()
 	var wrist := teeth - flat * 0.5 + Vector3.UP * 0.65
-	var over := wrist - FOOT
+	var over := wrist - foot
 	var far := clampf(over.length(), 1.2, (BOOM + STICK) * 0.995)
 	var dir := over.normalized()
-	wrist = FOOT + dir * far
+	wrist = foot + dir * far
 	var along := (BOOM * BOOM - STICK * STICK + far * far) / (2.0 * far)
 	var out := sqrt(maxf(0.0, BOOM * BOOM - along * along))
 	var side := dir.cross(Vector3.UP).normalized()
-	var elbow := FOOT + dir * along + side.cross(dir) * out
-	_point(_parts.boom, FOOT, elbow)
-	_point(_parts.stick, elbow, wrist)
-	_parts.bucket.transform = Transform3D(Basis.looking_at(flat, Vector3.UP, true), wrist)
+	var elbow := foot + dir * along + side.cross(dir) * out
+	_point(boom, foot, elbow)
+	_point(stick, elbow, wrist)
+	bucket.transform = Transform3D(Basis.looking_at(flat, Vector3.UP, true), wrist)
 
 
 func _hang(ball: Vector3) -> void:

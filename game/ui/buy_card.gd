@@ -5,7 +5,8 @@ extends PanelContainer
 ## refreshed, so it never has to be built again.
 ##
 ## An offer is {"title", "text", "button", "able"}, and may have "level",
-## "along" (0 to 1, towards the next mark), "mark" and "dim".
+## "along" (0 to 1, towards the next mark), "mark" and "dim". A card that only
+## tells you something has no "button" or "able".
 
 const BUTTON := 108
 ## Long enough that a double click is over.
@@ -67,7 +68,7 @@ func _build(buy: Callable) -> void:
 	col.add_child(_text)
 	col.add_child(_bar)
 	col.add_child(_mark)
-	button = Glass.button("", buy, BUTTON, false, 50)
+	button = Glass.button("", buy if buy.is_valid() else func(): pass, BUTTON, false, 50)
 	button.name = id
 	button.mouse_filter = MOUSE_FILTER_PASS
 	button.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -84,11 +85,11 @@ func refresh() -> void:
 	_mark.visible = _mark.text != ""
 	_bar.visible = _mark.visible
 	_bar.value = o.get("along", 0.0)
-	button.text = o.button
-	button.disabled = not o.able or _resting
+	button.text = o.get("button", "")
+	button.disabled = not o.get("able", false) or _resting
 	_title.add_theme_color_override("font_color", SiteTheme.DIM if o.get("dim", false) else SiteTheme.TEXT)
-	if o.able != _gold:
-		_gold = o.able
+	if o.get("able", false) != _gold:
+		_gold = not _gold
 		Glass.paint(button, _gold)
 
 

@@ -8,6 +8,8 @@ const HINTS := [
 	["swing", "swing", "Hold to keep swinging. Start with the crockery."],
 	["clipboard", "clipboard", "Spend it: Strength breaks bigger things."],
 	["van", "use", "The van sells tools. Gloves first."],
+	["plans", "page_plans", "Plans are bought once, and lead to more."],
+	["machines", "page_machines", "Hire a labourer. They'll work while you do."],
 	["heavy", "heavy", "Hold to wind up a heavy swing, then let go. It'll break this."],
 	["lift", "use", "Pick it up. It breaks what it hits."],
 	["throw", "heavy", "Hold to aim, let go to throw."],
@@ -25,6 +27,8 @@ var _strength: Label
 var _bar: ProgressBar
 var _percent: Label
 var _standing: Label
+var _machines: Label
+var _machines_bar: ProgressBar
 var _tools: HBoxContainer
 var _tag: PanelContainer
 var _tag_name: Label
@@ -134,6 +138,12 @@ func _top() -> void:
 	c.add_child(t)
 	_standing = SiteTheme.label("", 20)
 	c.add_child(_standing)
+	_machines = SiteTheme.label("", 14, SiteTheme.YELLOW)
+	_machines.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	c.add_child(_machines)
+	_machines_bar = SiteTheme.bar(60, 4)
+	c.add_child(_machines_bar)
+	_at_work()
 	_place(right, Control.PRESET_TOP_RIGHT, Vector2(-22, 20))
 
 
@@ -198,7 +208,7 @@ func _middle() -> void:
 	_card_col = VBoxContainer.new()
 	_card.add_child(_card_col)
 	_card.visible = false
-	_place(_card, Control.PRESET_TOP_RIGHT, Vector2(-22, 116))
+	_place(_card, Control.PRESET_TOP_RIGHT, Vector2(-22, 142))
 
 
 func _bottom() -> void:
@@ -288,6 +298,16 @@ func _rack() -> void:
 		_tools.add_child(p)
 
 
+## What the machines make, and how far through a building they are.
+func _at_work() -> void:
+	var some := Game.progress.machines_owned() > 0
+	_machines.visible = some
+	_machines_bar.visible = some
+	if some:
+		_machines.text = "Machines %s a minute" % Num.money(Game.progress.machine_pay() * 60.0)
+		_machines_bar.value = Game.session.work_share()
+
+
 func _district() -> void:
 	var done := Game.city.district_done(Game.progress.place)
 	if is_inside_tree() and done > _bar.value:
@@ -322,6 +342,7 @@ func _process(delta: float) -> void:
 	if _since > 0.5:
 		_since = 0.0
 		_district()
+		_at_work()
 		_hints()
 
 
@@ -338,6 +359,10 @@ func _hints() -> void:
 		show = "van"
 	elif _wanted():
 		show = "keepsake"
+	elif p.plans.is_empty() and p.money >= p.plan_price("proper_boots") * 2.0:
+		show = "plans"
+	elif p.machines.is_empty() and p.money >= p.machine_price("labourer"):
+		show = "machines"
 	elif not site.player.charges.placed.is_empty():
 		show = "set_off"
 	elif site.player.carry.full():
@@ -373,7 +398,7 @@ func refresh_hands() -> void:
 	var p := site.player
 	_rounds.text = "" if not p.armed() else "%d / %d" % [p.rounds_left(), Player.MAGS[Game.progress.held]] if p._reloading <= 0.0 else "Reloading"
 	if Player.BAGS.has(Game.progress.held):
-		_rounds.text = "%d placed    %d / %d" % [p.charges.placed.size(), p.charges_left(), Player.BAGS[Game.progress.held]]
+		_rounds.text = "%d placed    %d / %d" % [p.charges.placed.size(), p.charges_left(), p.bag_size()]
 	_rounds.reset_size()
 	_rounds.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 26)
 	_rounds.position.y -= 56    # Clear of a full rack.
@@ -498,7 +523,7 @@ func show_collapse(h: House, r: Dictionary) -> void:
 	for c in _card_col.get_children():
 		c.queue_free()
 	_card_col.add_child(SiteTheme.label("%s %d is down" % [h.lot.building.name, h.lot.number + 1], 20, SiteTheme.YELLOW))
-	for line: Array in [["The building", Num.money(r.shell) + ("  tidy, +%d%%" % roundi(Session.TIDY_PAY * 100.0) if r.tidy else "")], ["Broken by hand", "%s things" % Num.count(r.stripped)],
+	for line: Array in [["The building", Num.money(r.shell) + ("  tidy, +%d%%" % roundi(float(Game.progress.boosts().tidy) * 100.0) if r.tidy else "")], ["Broken by hand", "%s things" % Num.count(r.stripped)],
 			["Buried with it", "%s things, %s" % [Num.count(r.buried), Num.money(r.buried_pay)]]]:
 		var row := HBoxContainer.new()
 		var a := SiteTheme.label(line[0], 17, SiteTheme.DIM, false)

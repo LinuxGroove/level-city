@@ -13,6 +13,8 @@ static var _things := {}
 static var _tools := {}
 static var _upgrades := {}
 static var _perks := {}
+static var _machines := {}
+static var _plans := {}
 
 
 static func data() -> Dictionary:
@@ -26,6 +28,10 @@ static func data() -> Dictionary:
 			_upgrades[u.id] = u
 		for p: Dictionary in _data.perks:
 			_perks[p.id] = p
+		for m: Dictionary in _data.machines:
+			_machines[m.id] = m
+		for p: Dictionary in _data.plans:
+			_plans[p.id] = p
 	return _data
 
 
@@ -60,6 +66,24 @@ static func perk(id: String) -> Dictionary:
 
 static func perks() -> Array:
 	return data().perks
+
+
+static func machine(id: String) -> Dictionary:
+	data()
+	return _machines.get(id, {})
+
+
+static func machines() -> Array:
+	return data().machines
+
+
+static func plan(id: String) -> Dictionary:
+	data()
+	return _plans.get(id, {})
+
+
+static func plans() -> Array:
+	return data().plans
 
 
 static func awards() -> Array:

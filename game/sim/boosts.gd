@@ -1,24 +1,32 @@
 class_name Boosts
 extends RefCounted
-## Adds up everything that makes you better: marks on upgrades, awards, perks
-## and a surge. The catalogue says what each gives. A boost that starts at 1
+## Adds up everything that makes you better: upgrades and their marks, plans,
+## awards, perks and a surge. The catalogue says what each gives. A boost that starts at 1
 ## multiplies; the others add. Awards are added to each other, and perks to
 ## each other, and only then multiplied, so no pile of small ones runs away.
 ## The balance script does the same sum, and data/boost_cases.json checks it.
 
 const WORDS := {
 	"pay": "money", "damage": "damage", "speed": "swings", "pace": "quicker on your feet", "clean_pay": "to what a clean break multiplies by",
-	"surge_time": "seconds of surge",
+	"surge_time": "seconds of surge", "plant": "machines",
 }
 
 
-static func of(levels: Dictionary, awards: Dictionary, perks: Dictionary, surge := false) -> Dictionary:
+static func of(levels: Dictionary, awards: Dictionary, perks: Dictionary, surge := false, plans := {}) -> Dictionary:
 	var out: Dictionary = Catalog.data().boosts.duplicate()
-	for u: Dictionary in Catalog.upgrades():
-		@warning_ignore("integer_division")
-		for i in int(levels.get(u.id, 0)) / int(u.every):
-			_give(out, u.mark)
 	var total := {}
+	for u: Dictionary in Catalog.upgrades():
+		var level := int(levels.get(u.id, 0))
+		@warning_ignore("integer_division")
+		for i in level / int(u.every):
+			_give(out, u.mark)
+		total = {}
+		_add(total, u.gives, level)
+		_give(out, total)
+	for p: Dictionary in Catalog.plans():
+		if plans.has(p.id):
+			_give(out, p.gives)
+	total = {}
 	for a: Dictionary in Catalog.awards():
 		if awards.has(a.id):
 			_add(total, a.gives, 1)

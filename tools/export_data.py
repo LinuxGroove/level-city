@@ -20,6 +20,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import balance as b
+import firm
 
 DATA = os.path.join(os.path.dirname(HERE), "data")
 CITY = "Downtown City MegaKit[Source]/Exports/glTF (Godot)"
@@ -42,8 +43,14 @@ def catalog():
         "tools": [{"id": slug(t[0]), "name": t[0], "price": t[1], "classes": sorted(t[2]), "force": t[3], "damage": t[4],
                    "speed": t[5], "hits": t[6], "district": t[7], "good_at": list(t[8]), "gun": t[9]} for t in b.TOOLS],
         "upgrades": [{"id": slug(u[0]), "name": u[0], "price": u[1], "growth": u[2], "levels": u[3], "text": u[4],
-                      "every": u[5][0], "mark": {u[5][1]: u[5][2]}, "mark_text": u[5][3], "district": u[6]}
+                      "every": u[5][0], "mark": {u[5][1]: u[5][2]}, "mark_text": u[5][3], "district": u[6],
+                      "plan": slug(u[7]) if len(u) > 7 else "", "gives": b.LEVEL_GIVES.get(u[0], {})}
                      for u in b.UPGRADES],
+        "machines": [{"id": slug(m[0]), "name": m[0], "price": m[1], "work": m[2], "district": m[3], "plan": slug(m[4] or ""), "text": m[5]}
+                     for m in firm.MACHINES],
+        "machine": {"most": firm.MACHINE_MOST, "growth": firm.GROWTH, "mark": firm.MARK, "gives": firm.MARK_GIVES},
+        "plans": [{"id": slug(p[0]), "name": p[0], "about": p[1], "district": p[2], "price": p[3], "needs": slug(p[4] or ""), "gives": p[5],
+                   "text": p[6]} for p in firm.PLANS],
         "tune_prices": b.TUNE_PRICES, "tune": b.TUNE, "good_at": b.GOOD_AT, "gun_pay": b.GUN_PAY, "keep": b.KEEP,
         "clearance": b.CLEARANCE, "built": b.BUILT, "not_yet": [slug(n) for n in b.NOT_YET], "heavy": b.HEAVY, "throw": b.THROW,
         "boosts": b.BOOSTS,
@@ -67,9 +74,13 @@ def boost_cases(n=80):
         awards = rnd.sample([a[0] for a in b.AWARDS], rnd.randint(0, len(b.AWARDS)))
         perks = {p[0]: rnd.randint(1, min(p[4], 40)) for p in b.PERKS if rnd.random() < 0.6}
         surge = rnd.random() < 0.5
+        plans = rnd.sample([p[0] for p in firm.PLANS], rnd.randint(0, len(firm.PLANS)))
+        owned = [rnd.choice([0, rnd.randint(1, firm.MACHINE_MOST)]) for _ in firm.MACHINES]
+        sums = b.boosts(lv, awards, perks, surge, plans)
         done, city = [rnd.choice([0, 0.5, rnd.random(), 1]) for _ in range(2)], rnd.randint(1, 60)
         out.append({"levels": {slug(u[0]): v for u, v in zip(b.UPGRADES, lv)}, "awards": [slug(x) for x in awards],
-                    "perks": {slug(k): v for k, v in perks.items()}, "surge": surge, "boosts": b.boosts(lv, awards, perks, surge),
+                    "perks": {slug(k): v for k, v in perks.items()}, "surge": surge, "boosts": sums,
+                    "plans": [slug(x) for x in plans], "machines": {slug(m[0]): n for m, n in zip(firm.MACHINES, owned)}, "work": firm.work(owned, sums),
                     "done": done, "city": city, "points": b.points(done, city)})
     return out
 

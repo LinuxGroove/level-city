@@ -3,7 +3,7 @@ extends RefCounted
 ## What you take from city to city: your reputation and the perks it bought,
 ## your awards, and the tallies they go by.
 
-const STATS := ["things", "buildings", "clean", "full_chains", "surges", "jobs", "threw", "tools", "kinds", "districts", "earned", "cities"]
+const STATS := ["things", "buildings", "clean", "full_chains", "surges", "jobs", "threw", "tools", "kinds", "districts", "earned", "cities", "wrecked", "plans", "dominoes"]
 const NAMES := ["Saltmere", "Cinderwick", "Low Haven", "Marram", "Stonewater", "Old Ferrow", "Gullhaven", "Ashby Sound"]
 const CITIES_MOST := 1000
 

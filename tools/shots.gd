@@ -32,6 +32,7 @@ func _ready() -> void:
 
 func _site() -> void:
 	Game.new_game()
+	Game.set_process(true)
 	Game.progress.notes = {"opening": true, "dot_start": true}
 	site = Site.new()
 	add_child(site)
@@ -741,6 +742,56 @@ func shot_glass_low() -> void:
 	LGSettings.set_value("video", "quality", Quality.LOW, false)
 	_kit(["work_gloves", "axe"], "axe", 5, 640)
 	await _sheet("map")
+
+
+## A firm that's been going for a while.
+func _firm(kinds: Array, plans: Array, money := 2.4e6) -> void:
+	for i in kinds.size():
+		Game.progress.machines[kinds[i]] = 23 - i * 6
+	for id: String in plans:
+		Game.progress.plans[id] = true
+	_kit(["work_gloves", "axe", "pickaxe", "sledgehammer"], "sledgehammer", 18, money)
+	Game.session.yours = []
+	Game.session._on = null
+	Game.session.tick(0.1)
+	Game.progress.work = Game.session.working_on().worth() * 0.43
+	site.showing.refresh()
+
+
+func shot_glass_machines() -> void:
+	_firm(["labourer", "mini_digger", "skid_steer"], ["digger_hire", "skid_steers"], 90_000.0)
+	await _sheet("machines", "mini_digger")
+
+
+func shot_glass_plans() -> void:
+	_firm(["labourer", "mini_digger"], ["digger_hire", "proper_boots", "wider_swing"], 5_000.0)
+	await _sheet("plans", "site_office")
+
+
+func shot_machines_small() -> void:
+	await _at_work(["labourer", "mini_digger", "skid_steer"], 9.0)
+
+
+func shot_machines_middling() -> void:
+	await _at_work(["bulldozer", "crane_and_ball", "blasting_team"], 14.0)
+
+
+func shot_machines_big() -> void:
+	await _at_work(["high_reach_rig", "tower_eater"], 18.0)
+
+
+## Stands you in the road, watching them.
+func _at_work(kinds: Array, back: float) -> void:
+	Game.set_process(false)    # They'd be done with it before the picture was.
+	_firm(kinds, [])
+	Game.progress.work = 0.0
+	var h := site.houses[Game.session.working_on().number]
+	site.player.global_position = h.global_transform * Vector3(back * 0.35, 0.1, h.lot.get_plan().half.y + back)
+	site.set_process(false)
+	site.player.face(h.global_transform * Vector3(0, 2.6, h.lot.plan.half.y))
+	await _frames(25)
+	site.showing.refresh()
+	await _frames(20)
 
 
 ## Every model of the later districts side by side, to check their colours.

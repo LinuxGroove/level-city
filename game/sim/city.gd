@@ -36,6 +36,18 @@ func in_district(d: int) -> Array[Lot]:
 	return lots.filter(func(l: Lot): return l.district() == d)
 
 
+## The lots either side of one, along the same side of the same street.
+func next_door(lot: Lot) -> Array[Lot]:
+	var row: int = Street.PLACES[lot.district()].a_side * 2
+	var out: Array[Lot] = []
+	for by: int in [-2, 2]:
+		var n := lot.number + by
+		@warning_ignore("integer_division")
+		if n >= 0 and n / row == lot.number / row and lot.index + by < lots.size() and lots[lot.index + by].district() == lot.district():
+			out.append(lots[lot.index + by])
+	return out
+
+
 func standing() -> int:
 	return lots.filter(func(l: Lot): return not l.down).size()
 

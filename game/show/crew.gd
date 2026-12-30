@@ -43,10 +43,21 @@ func cheer() -> void:
 
 func _hire(i: int, at_once: bool) -> void:
 	var job: Array = JOBS[i]
-	var body: Node3D = (load("res://assets/people/regular_%s.glb" % ("female" if i % 2 else "male")) as PackedScene).instantiate()
+	var body := person(i, job[2])
 	add_child(body)
 	body.position = job[0]
 	body.rotation_degrees.y = job[1]
+	var player: AnimationPlayer = body.get_meta("player")
+	_people.append({"body": body, "player": player, "job": job, "gone": 0.0, "way": 1.0})
+	if not at_once and Fx.at:
+		Fx.at.chips(body.global_position + Vector3.UP * 1.9, "cheer", 0.8)
+		player.play("Yes", 0.2)
+		player.queue(job[2])
+
+
+## Somebody in a hard hat and a bright jacket, doing something over and over.
+static func person(i: int, clip: String) -> Node3D:
+	var body: Node3D = (load("res://assets/people/regular_%s.glb" % ("female" if i % 2 else "male")) as PackedScene).instantiate()
 	var skeleton: Skeleton3D = body.find_children("*", "Skeleton3D", true, false)[0]
 	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 		for s in m.mesh.get_surface_count():
@@ -60,7 +71,7 @@ func _hire(i: int, at_once: bool) -> void:
 	var player := AnimationPlayer.new()
 	skeleton.get_parent().add_child(player)
 	player.add_animation_library("", load("res://assets/people/clips.res"))
-	player.play(job[2])
+	player.play(clip)
 	player.seek(i * 0.37, true)
 	# Nobody moves who can't be seen.
 	var seen := VisibleOnScreenEnabler3D.new()
@@ -75,11 +86,8 @@ func _hire(i: int, at_once: bool) -> void:
 	b.set_meta("person", "Crew")    # Never shot at.
 	Kit.box_shape(b, Vector3(0.5, 1.8, 0.5), Vector3(0, 0.9, 0))
 	body.add_child(b)
-	_people.append({"body": body, "player": player, "job": job, "gone": 0.0, "way": 1.0})
-	if not at_once and Fx.at:
-		Fx.at.chips(body.global_position + Vector3.UP * 1.9, "cheer", 0.8)
-		player.play("Yes", 0.2)
-		player.queue(job[2])
+	body.set_meta("player", player)
+	return body
 
 
 ## A hard hat: a dome, a brim and a peak.

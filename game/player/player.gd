@@ -122,6 +122,7 @@ func _on_progress() -> void:
 		if carry.full() and not Rules.is_hands(Game.progress.tool()) and not carry.put_down():
 			carry.throw()    # A tool just bought needs a hand free.
 	_dress_hands()
+	(_near.shape as CapsuleShape3D).height = reach()    # A plan may have made it longer.
 
 
 func _dress_hands() -> void:
@@ -152,7 +153,7 @@ func _take_up() -> void:
 func reach() -> float:
 	if armed():
 		return LONG_REACH if Game.progress.held == "long_rifle" else GUN_REACH
-	return Machine.REACHES.get(Game.progress.held, REACH)
+	return Machine.REACHES.get(Game.progress.held, REACH) * float(Game.progress.boosts().reach)
 
 
 func armed() -> bool:
@@ -204,7 +205,7 @@ func use() -> void:
 func reload() -> void:
 	if not armed() or _reloading > 0.0 or rounds_left() >= MAGS[Game.progress.held]:
 		return
-	_reloading = RELOADS[Game.progress.held]
+	_reloading = RELOADS[Game.progress.held] / float(Game.progress.boosts().reload)
 	hands.reload(_reloading)
 	Fx.at.play("reload", camera.global_position, -10.0)
 	hands_changed.emit()
@@ -500,13 +501,18 @@ func _others(house: House, first: Node3D) -> Array:
 # --- Charges -----------------------------------------------------------------
 
 func charges_left() -> int:
-	return int(_bag.get(Game.progress.held, BAGS.get(Game.progress.held, 0)))
+	return int(_bag.get(Game.progress.held, bag_size()))
+
+
+## How many charges you can carry at once.
+func bag_size() -> int:
+	return roundi(BAGS.get(Game.progress.held, 0) * float(Game.progress.boosts().bag))
 
 
 func _make_up(delta: float) -> void:
 	var id := Game.progress.held
 	var had := charges_left()
-	_bag[id] = minf(BAGS[id], float(_bag.get(id, BAGS[id])) + delta * Game.progress.swings_per_second())
+	_bag[id] = minf(bag_size(), float(_bag.get(id, bag_size())) + delta * Game.progress.swings_per_second())
 	if charges_left() != had:
 		hands_changed.emit()
 
@@ -530,7 +536,7 @@ func stick_on() -> void:
 		Fx.at.play("bounce", target_point, -5.0, 1.3)
 		return
 	hands.swing(STICK_TIME * 2.0)
-	_bag[Game.progress.held] = float(_bag.get(Game.progress.held, BAGS[Game.progress.held])) - 1.0
+	_bag[Game.progress.held] = float(_bag.get(Game.progress.held, bag_size())) - 1.0
 	charges.place(target, target_point, _target_out)
 
 

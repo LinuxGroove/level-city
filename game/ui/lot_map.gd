@@ -31,6 +31,9 @@ func _draw() -> void:
 		else:
 			var left := lot.worth_left() / lot.worth() if lot.touched() else 1.0
 			draw_rect(box, Color("c9714f").lerp(Color("ffc42e"), clampf((1.0 - left) * 1.6, 0.0, 1.0)))
+	var on := Game.session.working_on()
+	if on and on.district() == place:
+		draw_arc(at.call(Street.lot_xform(place, on.number).origin), 9, 0, TAU, 24, SiteTheme.YELLOW, 2.5, true)
 	if site and site.player:
 		draw_circle(at.call(site.van.global_position), 5, Color("f3f1ea"))
 		var me: Vector2 = at.call(site.player.global_position)
@@ -38,6 +41,6 @@ func _draw() -> void:
 		var dir := Vector2(f.x, f.z).normalized()
 		draw_colored_polygon(PackedVector2Array([me + dir * 11, me + dir.rotated(2.5) * 8, me + dir.rotated(-2.5) * 8]), Color("6fd0ff"))
 	var y := span.y * k + 18
-	for line: String in ["Red: untouched.  Yellow: started.  Green: gone.", "White dot: the van.  Blue: you."]:
+	for line: String in ["Red: untouched.  Yellow: started.  Green: gone.", "White dot: the van.  Blue: you.  Ring: your machines."]:
 		draw_string(SiteTheme.text_font, Vector2(0, y), line, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, SiteTheme.DIM.lightened(0.2))
 		y += 18

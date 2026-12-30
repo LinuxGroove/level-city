@@ -89,6 +89,18 @@ static func upgrade_price(upgrade: Dictionary, level: int) -> float:
 	return roundf(upgrade.price * pow(upgrade.growth, level))
 
 
+## What `count` of a kind of machine get through in a second. Every so many of
+## them, all of that kind go twice as fast.
+static func machine_work(machine: Dictionary, count: int) -> float:
+	var m: Dictionary = Catalog.data().machine
+	@warning_ignore("integer_division")
+	return count * float(machine.work) * pow(m.gives, count / int(m.mark))
+
+
+static func machine_price(machine: Dictionary, owned: int) -> float:
+	return roundf(machine.price * pow(Catalog.data().machine.growth, owned))
+
+
 static func tune_price(tool: Dictionary, tune_ups: int) -> float:
 	return roundf(tool.price * float(Catalog.data().tune_prices[tune_ups]))
 

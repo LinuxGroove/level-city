@@ -12,6 +12,7 @@ var depot: Depot
 var crew: Crew
 var town: HillTown
 var birds: Birds
+var fleet: Fleet
 var _stale := false
 var _since := 0.0
 
@@ -26,12 +27,15 @@ func _ready() -> void:
 	crew.position = depot.position
 	town = HillTown.new()
 	birds = Birds.new()
-	for n: Node in [air, depot, crew, town, birds]:
+	fleet = Fleet.new()
+	for n: Node in [air, depot, crew, town, birds, fleet]:
 		add_child(n)
 	refresh(true)
 	Game.progress_changed.connect(func(): _stale = true)
 	Game.fell.connect(_on_fell)
 	Game.mopped.connect(func(_lot): _stale = true)
+	Game.wrecked.connect(func(_lot): _stale = true)
+	Game.warned.connect(func(_lot, _secs): _stale = true)
 	Game.bought.connect(_on_bought)
 
 
@@ -40,7 +44,7 @@ func refresh(at_once := false) -> void:
 	_stale = false
 	look = Look.of(Game.session)
 	air.clear_to(look.here, at_once)
-	for n: Node in [depot, crew, town, birds]:
+	for n: Node in [depot, crew, town, birds, fleet]:
 		n.show_look(look, at_once)
 
 
@@ -51,9 +55,10 @@ func _process(delta: float) -> void:
 		refresh()
 
 
-func _on_fell(_lot: Lot, _result: Dictionary) -> void:
+func _on_fell(_lot: Lot, result: Dictionary) -> void:
 	_stale = true
-	crew.cheer()
+	if not result.get("machines", false):    # They'd never stop.
+		crew.cheer()
 
 
 func _on_bought(_what: String) -> void:

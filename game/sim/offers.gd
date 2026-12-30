@@ -14,6 +14,12 @@ static func count(s: Session, page: String) -> int:
 		"tools":
 			for t: Dictionary in Catalog.tools():
 				n += int(p.on_sale(t.id) and p.money >= p.tool_price(t.id) or p.usable(t) and p.can_tune(t.id) and p.tune_deal(t.id).able)
+		"machines":
+			for m: Dictionary in Catalog.machines():
+				n += int(p.machine_open(m.id) and p.machine_deal(m.id).able)
+		"plans":
+			for k: Dictionary in Catalog.plans():
+				n += int(not p.plans.has(k.id) and p.plan_open(k.id) and p.money >= p.plan_price(k.id))
 		"map":
 			n += int(s.permit_open() and p.money >= s.permit_price())
 		"name":

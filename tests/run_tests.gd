@@ -4,7 +4,7 @@ extends Node
 ##   godot --headless --path . tests/run_tests.tscn -- --only=_test_rules
 ##   godot --headless --path . tests/run_tests.tscn -- --suite=saves
 
-const SUITES := ["rules", "saves", "career", "places", "play", "screens", "attacks"]
+const SUITES := ["rules", "saves", "career", "places", "play", "screens", "attacks", "firm"]
 
 
 func _ready() -> void:

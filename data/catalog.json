@@ -1687,7 +1687,9 @@
     "damage": 0.2
    },
    "mark_text": "20% more damage",
-   "district": 0
+   "district": 0,
+   "plan": "",
+   "gives": {}
   },
   {
    "id": "swing_speed",
@@ -1701,7 +1703,9 @@
     "speed": 0.08
    },
    "mark_text": "8% more swings",
-   "district": 0
+   "district": 0,
+   "plan": "",
+   "gives": {}
   },
   {
    "id": "follow_through",
@@ -1715,7 +1719,9 @@
     "damage": 0.15
    },
    "mark_text": "15% more damage",
-   "district": 0
+   "district": 0,
+   "plan": "",
+   "gives": {}
   },
   {
    "id": "footwork",
@@ -1729,7 +1735,9 @@
     "pace": 0.08
    },
    "mark_text": "8% quicker on your feet",
-   "district": 0
+   "district": 0,
+   "plan": "",
+   "gives": {}
   },
   {
    "id": "good_eye",
@@ -1743,7 +1751,9 @@
     "clean_pay": 1
    },
    "mark_text": "a clean break pays 1x more",
-   "district": 0
+   "district": 0,
+   "plan": "",
+   "gives": {}
   },
   {
    "id": "salvage_rate",
@@ -1757,7 +1767,9 @@
     "pay": 0.12
    },
    "mark_text": "12% more money",
-   "district": 0
+   "district": 0,
+   "plan": "",
+   "gives": {}
   },
   {
    "id": "crew",
@@ -1771,7 +1783,9 @@
     "pay": 0.1
    },
    "mark_text": "10% more money",
-   "district": 1
+   "district": 1,
+   "plan": "",
+   "gives": {}
   },
   {
    "id": "depot",
@@ -1785,7 +1799,523 @@
     "pay": 0.08
    },
    "mark_text": "8% more money",
-   "district": 1
+   "district": 1,
+   "plan": "",
+   "gives": {}
+  },
+  {
+   "id": "aftershock",
+   "name": "Aftershock",
+   "price": 3000,
+   "growth": 2.3,
+   "levels": 10,
+   "text": "+3% chance that a thing you break shakes the next one loose",
+   "every": 5,
+   "mark": {
+    "damage": 0.15
+   },
+   "mark_text": "15% more damage",
+   "district": 0,
+   "plan": "loose_joints",
+   "gives": {
+    "aftershock": 0.03
+   }
+  },
+  {
+   "id": "foremen",
+   "name": "Foremen",
+   "price": 9000,
+   "growth": 1.75,
+   "levels": 40,
+   "text": "+4% speed for every machine",
+   "every": 5,
+   "mark": {
+    "plant": 0.2
+   },
+   "mark_text": "20% faster machines",
+   "district": 0,
+   "plan": "site_office",
+   "gives": {
+    "plant": 0.04
+   }
+  },
+  {
+   "id": "dominoes",
+   "name": "Dominoes",
+   "price": 130000,
+   "growth": 4.2,
+   "levels": 8,
+   "text": "+4% chance that a falling building takes next door with it",
+   "every": 4,
+   "mark": {
+    "domino": 0.04
+   },
+   "mark_text": "4% more on top",
+   "district": 1,
+   "plan": "party_walls",
+   "gives": {
+    "domino": 0.04
+   }
+  }
+ ],
+ "machines": [
+  {
+   "id": "labourer",
+   "name": "Labourer",
+   "price": 240,
+   "work": 0.4,
+   "district": 0,
+   "plan": "",
+   "text": "A hammer, a barrow and all day"
+  },
+  {
+   "id": "mini_digger",
+   "name": "Mini digger",
+   "price": 2400,
+   "work": 1.8,
+   "district": 0,
+   "plan": "digger_hire",
+   "text": "Goes in through the front door"
+  },
+  {
+   "id": "skid_steer",
+   "name": "Skid steer",
+   "price": 40000,
+   "work": 8,
+   "district": 1,
+   "plan": "skid_steers",
+   "text": "Small, quick and not at all careful"
+  },
+  {
+   "id": "bulldozer",
+   "name": "Bulldozer",
+   "price": 420000,
+   "work": 26,
+   "district": 2,
+   "plan": "dozer_yard",
+   "text": "Pushes till there's nothing to push"
+  },
+  {
+   "id": "high_reach_rig",
+   "name": "High-reach rig",
+   "price": 5000000,
+   "work": 100,
+   "district": 3,
+   "plan": "high_reach_rigs",
+   "text": "Eats a building from the roof down"
+  },
+  {
+   "id": "crane_and_ball",
+   "name": "Crane and ball",
+   "price": 40000000,
+   "work": 420,
+   "district": 4,
+   "plan": "crane_hire",
+   "text": "One swing, one wall"
+  },
+  {
+   "id": "blasting_team",
+   "name": "Blasting team",
+   "price": 150000000,
+   "work": 1300,
+   "district": 4,
+   "plan": "blasting_licence",
+   "text": "They count to three, and mean it"
+  },
+  {
+   "id": "tower_eater",
+   "name": "Tower eater",
+   "price": 600000000,
+   "work": 4200,
+   "district": 5,
+   "plan": "tower_eaters",
+   "text": "Sits on a skyscraper and comes down with it"
+  }
+ ],
+ "machine": {
+  "most": 100,
+  "growth": 1.28,
+  "mark": 10,
+  "gives": 2.0
+ },
+ "plans": [
+  {
+   "id": "proper_boots",
+   "name": "Proper boots",
+   "about": "You",
+   "district": 0,
+   "price": 60,
+   "needs": "",
+   "gives": {
+    "pace": 0.1
+   },
+   "text": "10% quicker on your feet"
+  },
+  {
+   "id": "wider_swing",
+   "name": "Wider swing",
+   "about": "You",
+   "district": 0,
+   "price": 160,
+   "needs": "",
+   "gives": {
+    "hits": 1
+   },
+   "text": "Every swing hits one more thing"
+  },
+  {
+   "id": "back_into_it",
+   "name": "Back into it",
+   "about": "You",
+   "district": 0,
+   "price": 350,
+   "needs": "wider_swing",
+   "gives": {
+    "heavy": 0.4
+   },
+   "text": "Heavy swings do 40% more damage"
+  },
+  {
+   "id": "throwing_arm",
+   "name": "Throwing arm",
+   "about": "You",
+   "district": 0,
+   "price": 600,
+   "needs": "proper_boots",
+   "gives": {
+    "throw": 0.6
+   },
+   "text": "What you throw does 60% more damage"
+  },
+  {
+   "id": "digger_hire",
+   "name": "Digger hire",
+   "about": "Machines",
+   "district": 0,
+   "price": 1200,
+   "needs": "",
+   "gives": {},
+   "text": "Puts the mini digger on sale"
+  },
+  {
+   "id": "sorted_skips",
+   "name": "Sorted skips",
+   "about": "Money",
+   "district": 0,
+   "price": 2600,
+   "needs": "",
+   "gives": {
+    "pay": 0.1
+   },
+   "text": "10% more money for everything"
+  },
+  {
+   "id": "loose_joints",
+   "name": "Loose joints",
+   "about": "You",
+   "district": 0,
+   "price": 4500,
+   "needs": "back_into_it",
+   "gives": {},
+   "text": "A new upgrade: Aftershock"
+  },
+  {
+   "id": "longer_handles",
+   "name": "Longer handles",
+   "about": "You",
+   "district": 0,
+   "price": 8000,
+   "needs": "wider_swing",
+   "gives": {
+    "reach": 0.2
+   },
+   "text": "You reach 20% further"
+  },
+  {
+   "id": "site_office",
+   "name": "Site office",
+   "about": "Machines",
+   "district": 0,
+   "price": 14000,
+   "needs": "digger_hire",
+   "gives": {},
+   "text": "A new upgrade: Foremen"
+  },
+  {
+   "id": "skid_steers",
+   "name": "Skid steers",
+   "about": "Machines",
+   "district": 1,
+   "price": 50000,
+   "needs": "digger_hire",
+   "gives": {},
+   "text": "Puts the skid steer on sale"
+  },
+  {
+   "id": "trade_account",
+   "name": "Trade account",
+   "about": "Money",
+   "district": 1,
+   "price": 70000,
+   "needs": "sorted_skips",
+   "gives": {
+    "machine_price": -0.12
+   },
+   "text": "Machines cost 12% less"
+  },
+  {
+   "id": "floodlit_shifts",
+   "name": "Floodlit shifts",
+   "about": "Machines",
+   "district": 1,
+   "price": 120000,
+   "needs": "site_office",
+   "gives": {
+    "night": 0.25
+   },
+   "text": "Machines work at a quarter speed while you're away"
+  },
+  {
+   "id": "party_walls",
+   "name": "Party walls",
+   "about": "Buildings",
+   "district": 1,
+   "price": 160000,
+   "needs": "loose_joints",
+   "gives": {},
+   "text": "A new upgrade: Dominoes"
+  },
+  {
+   "id": "tap_and_listen",
+   "name": "Tap and listen",
+   "about": "You",
+   "district": 1,
+   "price": 220000,
+   "needs": "longer_handles",
+   "gives": {
+    "clean": 0.03
+   },
+   "text": "+3% chance of a clean break"
+  },
+  {
+   "id": "dozer_yard",
+   "name": "Dozer yard",
+   "about": "Machines",
+   "district": 2,
+   "price": 480000,
+   "needs": "skid_steers",
+   "gives": {},
+   "text": "Puts the bulldozer on sale"
+  },
+  {
+   "id": "bigger_satchels",
+   "name": "Bigger satchels",
+   "about": "You",
+   "district": 2,
+   "price": 650000,
+   "needs": "",
+   "gives": {
+    "bag": 0.5,
+    "reload": 0.3
+   },
+   "text": "Half as many charges again, and 30% quicker reloads"
+  },
+  {
+   "id": "short_fuse",
+   "name": "Short fuse",
+   "about": "Buildings",
+   "district": 2,
+   "price": 900000,
+   "needs": "",
+   "gives": {
+    "fall_time": -2.0
+   },
+   "text": "Buildings creak for 2 seconds less before they go"
+  },
+  {
+   "id": "neat_work",
+   "name": "Neat work",
+   "about": "Buildings",
+   "district": 2,
+   "price": 1400000,
+   "needs": "short_fuse",
+   "gives": {
+    "tidy": 0.25
+   },
+   "text": "A building that falls straight down pays 25% more again"
+  },
+  {
+   "id": "scrap_dealer",
+   "name": "Scrap dealer",
+   "about": "Money",
+   "district": 2,
+   "price": 2200000,
+   "needs": "trade_account",
+   "gives": {
+    "haul": 0.15
+   },
+   "text": "What machines wreck pays 15% more of its worth"
+  },
+  {
+   "id": "high_reach_rigs",
+   "name": "High-reach rigs",
+   "about": "Machines",
+   "district": 3,
+   "price": 5500000,
+   "needs": "dozer_yard",
+   "gives": {},
+   "text": "Puts the high-reach rig on sale"
+  },
+  {
+   "id": "weak_points",
+   "name": "Weak points",
+   "about": "Buildings",
+   "district": 3,
+   "price": 8000000,
+   "needs": "party_walls",
+   "gives": {
+    "supports": -0.12
+   },
+   "text": "Buildings fall with 12% fewer of their walls gone"
+  },
+  {
+   "id": "dot_s_black_book",
+   "name": "Dot's black book",
+   "about": "Money",
+   "district": 3,
+   "price": 11000000,
+   "needs": "scrap_dealer",
+   "gives": {
+    "job_bonus": 0.5
+   },
+   "text": "Rush jobs pay twice the bonus"
+  },
+  {
+   "id": "second_gear",
+   "name": "Second gear",
+   "about": "Machines",
+   "district": 3,
+   "price": 16000000,
+   "needs": "high_reach_rigs",
+   "gives": {
+    "plant": 0.5
+   },
+   "text": "Every machine is 50% faster"
+  },
+  {
+   "id": "second_shift",
+   "name": "Second shift",
+   "about": "Machines",
+   "district": 3,
+   "price": 22000000,
+   "needs": "floodlit_shifts",
+   "gives": {
+    "night": 0.25
+   },
+   "text": "Machines work at half speed while you're away"
+  },
+  {
+   "id": "crane_hire",
+   "name": "Crane hire",
+   "about": "Machines",
+   "district": 4,
+   "price": 45000000,
+   "needs": "high_reach_rigs",
+   "gives": {},
+   "text": "Puts the crane and ball on sale"
+  },
+  {
+   "id": "in_the_rhythm",
+   "name": "In the rhythm",
+   "about": "You",
+   "district": 4,
+   "price": 80000000,
+   "needs": "tap_and_listen",
+   "gives": {
+    "chain_max": 0.5
+   },
+   "text": "The chain goes up to 0.5 higher"
+  },
+  {
+   "id": "blasting_licence",
+   "name": "Blasting licence",
+   "about": "Machines",
+   "district": 4,
+   "price": 130000000,
+   "needs": "crane_hire",
+   "gives": {},
+   "text": "Puts the blasting team on sale"
+  },
+  {
+   "id": "clean_brick",
+   "name": "Clean brick",
+   "about": "Money",
+   "district": 4,
+   "price": 170000000,
+   "needs": "sorted_skips",
+   "gives": {
+    "pay": 0.25
+   },
+   "text": "25% more money for everything"
+  },
+  {
+   "id": "shockwaves",
+   "name": "Shockwaves",
+   "about": "Buildings",
+   "district": 4,
+   "price": 240000000,
+   "needs": "weak_points",
+   "gives": {
+    "domino": 0.1
+   },
+   "text": "+10% chance a falling building takes next door with it"
+  },
+  {
+   "id": "tower_eaters",
+   "name": "Tower eaters",
+   "about": "Machines",
+   "district": 5,
+   "price": 500000000,
+   "needs": "blasting_licence",
+   "gives": {},
+   "text": "Puts the tower eater on sale"
+  },
+  {
+   "id": "never_off",
+   "name": "Never off",
+   "about": "Machines",
+   "district": 5,
+   "price": 700000000,
+   "needs": "second_shift",
+   "gives": {
+    "night": 0.5
+   },
+   "text": "Machines work at full speed while you're away"
+  },
+  {
+   "id": "everything_at_once",
+   "name": "Everything at once",
+   "about": "Machines",
+   "district": 5,
+   "price": 1000000000,
+   "needs": "second_gear",
+   "gives": {
+    "plant": 1.0
+   },
+   "text": "Every machine is twice as fast"
+  },
+  {
+   "id": "last_push",
+   "name": "Last push",
+   "about": "You",
+   "district": 5,
+   "price": 1500000000,
+   "needs": "in_the_rhythm",
+   "gives": {
+    "damage": 0.5,
+    "speed": 0.2
+   },
+   "text": "50% more damage and 20% more swings"
   }
  ],
  "tune_prices": [
@@ -1820,6 +2350,14 @@
   "price": 1.0,
   "job_wait": 1.0,
   "supports": 1.0,
+  "plant": 1.0,
+  "machine_price": 1.0,
+  "plan_price": 1.0,
+  "heavy": 1.0,
+  "throw": 1.0,
+  "reach": 1.0,
+  "bag": 1.0,
+  "reload": 1.0,
   "strength": 0,
   "crew": 0,
   "clean_pay": 5,
@@ -1829,7 +2367,16 @@
   "keep": 0.25,
   "clearance": 0.5,
   "tune_ups": 4,
-  "start_tools": 0
+  "start_tools": 0,
+  "hits": 0,
+  "clean": 0,
+  "aftershock": 0,
+  "domino": 0,
+  "fall_time": 6.0,
+  "tidy": 0.25,
+  "haul": 0.5,
+  "night": 0,
+  "job_bonus": 0.5
  },
  "awards": [
   {
@@ -2091,6 +2638,76 @@
     "pay": 0.1
    },
    "text": "Sign for five more cities"
+  },
+  {
+   "id": "hands_off",
+   "name": "Hands off",
+   "stat": "wrecked",
+   "at": 10,
+   "gives": {
+    "plant": 0.05
+   },
+   "text": "10 buildings down by machine"
+  },
+  {
+   "id": "runs_itself",
+   "name": "Runs itself",
+   "stat": "wrecked",
+   "at": 150,
+   "gives": {
+    "plant": 0.1
+   },
+   "text": "150 buildings down by machine"
+  },
+  {
+   "id": "big_operator",
+   "name": "Big operator",
+   "stat": "wrecked",
+   "at": 1000,
+   "gives": {
+    "plant": 0.15
+   },
+   "text": "1,000 buildings down by machine"
+  },
+  {
+   "id": "works_on_paper",
+   "name": "Works on paper",
+   "stat": "plans",
+   "at": 10,
+   "gives": {
+    "pay": 0.03
+   },
+   "text": "Buy 10 plans in one city"
+  },
+  {
+   "id": "drawn_up_in_full",
+   "name": "Drawn up in full",
+   "stat": "plans",
+   "at": 33,
+   "gives": {
+    "pay": 0.08
+   },
+   "text": "Buy every plan in one city"
+  },
+  {
+   "id": "next_door_too",
+   "name": "Next door too",
+   "stat": "dominoes",
+   "at": 1,
+   "gives": {
+    "damage": 0.03
+   },
+   "text": "A building taken by next door"
+  },
+  {
+   "id": "down_the_street",
+   "name": "Down the street",
+   "stat": "dominoes",
+   "at": 25,
+   "gives": {
+    "plant": 0.1
+   },
+   "text": "25 buildings taken by next door"
   }
  ],
  "perks": [
@@ -2274,9 +2891,36 @@
    "needs": "second_wind",
    "gives": {
     "pay": 0.1,
-    "damage": 0.1
+    "damage": 0.1,
+    "plant": 0.1
    },
-   "text": "+10% money and damage, as often as you like"
+   "text": "+10% money, damage and machine speed, as often as you like"
+  },
+  {
+   "id": "plant_on_call",
+   "name": "Plant on call",
+   "branch": "Firm",
+   "cost": 2,
+   "step": 1,
+   "levels": 5,
+   "needs": "old_hands",
+   "gives": {
+    "plant": 0.3
+   },
+   "text": "Every machine is 30% faster"
+  },
+  {
+   "id": "drawings_on_file",
+   "name": "Drawings on file",
+   "branch": "Trade",
+   "cost": 2,
+   "step": 1,
+   "levels": 4,
+   "needs": "good_name",
+   "gives": {
+    "plan_price": -0.15
+   },
+   "text": "Plans cost 15% less"
   }
  ],
  "start_tools": [
@@ -2302,7 +2946,6 @@
   "wait": 240.0,
   "awake": 45.0,
   "from": 60,
-  "bonus": 0.5,
   "surge": 1.5,
   "kinds": [
    {

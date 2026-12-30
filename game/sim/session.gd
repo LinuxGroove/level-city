@@ -13,6 +13,11 @@ signal warned(lot: Lot, seconds: float)
 signal fell(lot: Lot, result: Dictionary)
 ## The crew finished off a building in a district you've moved on from.
 signal mopped(lot: Lot)
+## Machines finished off a building where you couldn't see it. One in the
+## district you're in creaks and falls like any other.
+signal wrecked(lot: Lot)
+## What machines brought down while you were away, and what it paid.
+signal worked_away(buildings: int, amount: float)
 ## What the crew made of the rubble while you were away.
 signal rubble_sorted(amount: float)
 ## Somebody's got what their card asked for: see Letters. `found` is when the
@@ -21,13 +26,11 @@ signal answered(letter: int, paid: float, found: bool)
 ## You've earned an award, and it already counts.
 signal awarded(award: Dictionary)
 
-## How long a building creaks for before it goes.
+## How long a building creaks for before it goes, unless a plan makes it less.
 const COUNTDOWN := 6.0
 ## The share of the last district that has to be down before you can sign for
 ## another city.
 const SIGN_AT := 0.5
-## What a building that falls in its own footprint pays on top.
-const TIDY_PAY := 0.25
 ## The crew take this long over each building in a district two behind yours,
 ## for this share of what's left in it.
 const MOP_UP := 150.0
@@ -51,6 +54,9 @@ var _links := 0
 var _taken := 0.0          ## What came in lately, fading as it gets older.
 var _worked := 0.0         ## Seconds it came in over, fading alike.
 var _falling := {}         ## Lot: seconds until it goes.
+## The buildings you're in or next to, which machines leave alone. Site's to say.
+var yours: Array[Lot] = []
+var _on: Lot               ## What the machines are working on, or null.
 
 
 func _init() -> void:
@@ -84,6 +90,7 @@ func tick(delta: float) -> void:
 			if progress.mopping >= MOP_UP - 1e-9:
 				progress.mopping = 0.0
 				_mop_up()
+		_work(step)
 		surge.tick(step)
 		if surge.wants_job:
 			_ring()
@@ -115,12 +122,16 @@ func _soonest() -> float:
 		out = minf(out, left)
 	if _mopping():
 		out = minf(out, MOP_UP - progress.mopping)
+	var rate := progress.work_rate()
+	if rate > 0.0 and working_on():
+		out = minf(out, maxf(0.0, _worth(_on) - progress.work) / rate)
 	return maxf(out, 1e-9)
 
 
 ## Time that passed without you: the window hidden, the machine asleep, the
 ## game closed. Only the city's clock moves; your chain and a creaking building
-## wait for you. The crew sort the rubble. Returns the seconds that counted.
+## wait for you. The crew sort the rubble and, with a plan for it, the machines
+## work on. Returns the seconds that counted.
 ## Whatever is ever earned while away belongs here, as one sum over that number.
 func away(seconds: float) -> float:
 	if not is_finite(seconds) or seconds <= 0.0:
@@ -131,13 +142,15 @@ func away(seconds: float) -> float:
 	if got > 0.0:
 		career.count("earned", got)
 		rubble_sorted.emit(got)
+	_work_away(counted * minf(1.0, float(progress.boosts().night)) * progress.work_rate())
 	return counted
 
 
 # --- Breaking things ---------------------------------------------------------
 
-## You broke a thing in `lot`. Returns {"paid", "clean", "chain"}; nothing is
-## paid for the same thing twice.
+## You broke a thing in `lot`. Returns {"paid", "clean", "chain", "again"};
+## nothing is paid for the same thing twice. "again" is when it shakes something
+## else loose, which is House's to find.
 func break_thing(lot: Lot, i: int, shot := false) -> Dictionary:
 	if lot.gone.has(i) or not _here(lot):
 		return {"paid": 0.0, "clean": false, "chain": chain}
@@ -157,7 +170,8 @@ func break_thing(lot: Lot, i: int, shot := false) -> Dictionary:
 	_counted(t, paid)
 	if lot.letter >= 0 and Letters.keepsake(lot.letter) == "" and i == lot.letter_on():
 		_answer(lot)
-	return {"paid": paid, "clean": clean, "chain": at}
+	var shaken := float(progress.boosts().aftershock)
+	return {"paid": paid, "clean": clean, "chain": at, "again": shaken > 0.0 and rng.randf() < shaken}
 
 
 ## Whether a lot is in this city. The last one may still be on the screen for a
@@ -185,8 +199,9 @@ func break_panel(lot: Lot, i: int) -> void:
 ## Starts a building's fall if there's too little left holding it up.
 func _give_way(lot: Lot) -> void:
 	if not lot.down and not _falling.has(lot) and Structure.new(lot).falls():
-		_falling[lot] = COUNTDOWN
-		warned.emit(lot, COUNTDOWN)
+		var secs := maxf(1.0, float(progress.boosts().fall_time))
+		_falling[lot] = secs
+		warned.emit(lot, secs)
 
 
 func is_falling(lot: Lot) -> bool:
@@ -201,22 +216,29 @@ func settle() -> void:
 			_collapse(lot, clock)
 
 
-## Pays for the building, and a quarter of what was still inside.
+## Pays for the building, and a quarter of what was still inside. Machines get a
+## share of the lot instead.
 func _collapse(lot: Lot, at: float) -> void:
 	_falling.erase(lot)
 	if lot.down:
 		return
 	var inside := lot.inside_left(true)
 	var buried := lot.things_left(true)
-	var tidy := Structure.new(lot).tidy()
-	var shell := progress.pay(lot.building.value * (1.0 + TIDY_PAY if tidy else 1.0))
-	var rest := progress.pay(inside * float(progress.boosts().keep))
+	var tidy := not lot.wrecked and Structure.new(lot).tidy()
+	var up := progress.boosts()
+	var shell := progress.pay(lot.building.value * (progress.haul() if lot.wrecked else 1.0 + float(up.tidy) if tidy else 1.0))
+	var rest := progress.pay(inside * (progress.haul() if lot.wrecked else float(up.keep)))
 	_flatten(lot, at)
+	if lot.wrecked:
+		career.count("wrecked")
+		check_awards()
 	progress.count_broken(lot.building.id)
 	_took(shell + rest)
 	earned.emit(shell + rest, lot.building)
-	_counted(lot.building, shell + rest)
-	fell.emit(lot, {"shell": shell, "buried_pay": rest, "buried": buried, "stripped": lot.gone.size(), "tidy": tidy})
+	if not lot.wrecked:
+		_counted(lot.building, shell + rest)
+		_topple(lot)
+	fell.emit(lot, {"shell": shell, "buried_pay": rest, "buried": buried, "stripped": lot.gone.size(), "tidy": tidy, "machines": lot.wrecked})
 	_find_letter(lot)
 
 
@@ -249,6 +271,119 @@ func _mop_up() -> void:
 		mopped.emit(lot)
 		check_awards()
 		return
+
+
+## A falling building may take the one next door with it.
+func _topple(lot: Lot) -> void:
+	var chance := float(progress.boosts().domino)
+	if chance <= 0.0 or rng.randf() >= chance:
+		return
+	var beside := city.next_door(lot).filter(func(l: Lot) -> bool: return not l.down and not _falling.has(l) and not _wanted(l))
+	if beside.is_empty():
+		return
+	career.count("dominoes")
+	_undermine(beside[rng.randi() % beside.size()])
+
+
+## Takes everything that holds a building up. It's in the save that way, so one
+## caught halfway down still falls.
+func _undermine(lot: Lot) -> void:
+	for i in Structure.new(lot).supports:
+		lot.walls_gone[i] = true
+	_give_way(lot)
+
+
+# --- Machines --------------------------------------------------------------------
+
+## The building the machines are working through, or null if there's none for
+## them: they start with the oldest district and at the far end of it, and leave
+## alone what you're at and what somebody's left a card in.
+func working_on() -> Lot:
+	if _on == null or not _here(_on) or not _for_machines(_on):
+		_on = null
+		if progress.work_rate() > 0.0:
+			for d in progress.district + 1:
+				var lots := city.in_district(d)
+				lots.reverse()
+				var i := lots.find_custom(_for_machines)
+				if i >= 0:
+					_on = lots[i]
+					break
+	return _on
+
+
+## How far through it they are, 0 to 1.
+func work_share() -> float:
+	return clampf(progress.work / _worth(_on), 0.0, 1.0) if working_on() else 0.0
+
+
+func _for_machines(lot: Lot) -> bool:
+	return not lot.down and not _falling.has(lot) and not _wanted(lot) and lot not in yours
+
+
+## Whether somebody's left a card in it that hasn't been answered.
+func _wanted(lot: Lot) -> bool:
+	return lot.letter >= 0 and progress.state_of(lot.letter) != "done"
+
+
+## The same as Lot.worth_left, without laying out a building nobody's been in.
+static func _worth(lot: Lot) -> float:
+	return lot.worth_left() if lot.touched() else lot.worth()
+
+
+func _work(step: float) -> void:
+	var rate := progress.work_rate()
+	if rate <= 0.0:
+		return
+	if working_on() == null:
+		progress.work = 0.0
+		return
+	progress.work += rate * step
+	var needs := _worth(_on)
+	if progress.work < needs * (1.0 - 1e-9):
+		return
+	progress.work = maxf(0.0, progress.work - needs)
+	var lot := _on
+	lot.wrecked = true
+	if lot.district() == progress.place:
+		_undermine(lot)
+	else:
+		_took(_wreck(lot))
+		wrecked.emit(lot)
+		check_awards()
+
+
+## Down in one go, and paid for. For what nobody's there to see.
+func _wreck(lot: Lot) -> float:
+	var paid := progress.pay(_worth(lot) * progress.haul())
+	lot.wrecked = true
+	_flatten(lot, clock)
+	career.count("wrecked")
+	return paid
+
+
+func _work_away(done: float) -> void:
+	if done <= 0.0 or working_on() == null:
+		return
+	# A surge you left running isn't still running eight hours later.
+	var surging := progress.surging
+	progress.surging = false
+	progress.work += done
+	var n := 0
+	var paid := 0.0
+	while working_on() and progress.work >= _worth(_on):
+		var lot := _on
+		progress.work -= _worth(lot)
+		paid += _wreck(lot)
+		n += 1
+		wrecked.emit(lot)
+	if working_on() == null:
+		progress.work = 0.0
+	progress.surging = surging
+	if n > 0:
+		career.count("earned", paid)
+		worked_away.emit(n, paid)
+		check_awards()
 
 
 # --- The residents' cards --------------------------------------------------------
@@ -375,7 +510,7 @@ func _on_job_over(job: Dictionary, won: bool) -> void:
 	if not won:
 		return
 	career.count("jobs")
-	var bonus := progress.receive(job.made * float(Catalog.data().jobs.bonus))
+	var bonus := progress.receive(job.made * float(progress.boosts().job_bonus))
 	job["bonus"] = bonus
 	_took(bonus)
 	_start_surge(float(Catalog.data().jobs.surge))
@@ -384,6 +519,7 @@ func _on_job_over(job: Dictionary, won: bool) -> void:
 func check_awards() -> void:
 	career.reach("tools", progress.tools.size())
 	career.reach("kinds", progress.broken.size())
+	career.reach("plans", progress.plans.size())
 	career.reach("threw", float(progress.notes.get("threw", 0)))
 	var got := career.take_awards()
 	for a in got:
@@ -413,6 +549,8 @@ func sign_contract() -> int:
 	settle()
 	var got := points_now()
 	_falling.clear()
+	yours.clear()
+	_on = null
 	_end_chain()
 	surge.stop()
 	career.points += got
@@ -433,11 +571,24 @@ func buy_perk(id: String, want := 1) -> bool:
 		return false
 	ease_props()
 	progress.take_start_tools()    # Also says that things have changed.
-	# What you've just learnt may be all that some building was waiting for.
+	_give_way_all()
+	return true
+
+
+func buy_plan(id: String) -> bool:
+	if not progress.buy_plan(id):
+		return false
+	ease_props()
+	_give_way_all()
+	check_awards()
+	return true
+
+
+## What you've just learnt may be all that some building was waiting for.
+func _give_way_all() -> void:
 	for lot in city.lots:
 		if not lot.walls_gone.is_empty():
 			_give_way(lot)
-	return true
 
 
 ## Tells the lots how many walls it takes now.
