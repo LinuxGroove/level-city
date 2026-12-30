@@ -138,16 +138,18 @@ func _shelf() -> SaveStore:
 	return store
 
 
-func save_game() -> void:
+## Whether it was kept.
+func save_game() -> bool:
 	_since_save = 0.0
 	if not saving:
-		return
+		return false
 	_catch_up(_now())
 	var ok := _shelf().save(session, _seen, Time.get_ticks_msec() / 1000.0)
 	if not ok and not _couldnt:
 		push_warning("Couldn't save the game")
 		say("Not saved", "The game couldn't be saved. Is there room for it? It'll keep trying.")
 	_couldnt = not ok
+	return ok
 
 
 ## Loads the newest save that can be read, and counts the time since. Returns

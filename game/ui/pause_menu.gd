@@ -92,6 +92,7 @@ static func settings_into(col: VBoxContainer, width: int, back: Callable) -> voi
 	var both := VBoxContainer.new()
 	both.add_theme_constant_override("separation", 8)
 	scroll.add_child(both)
+	both.add_child(PlaySettings.quality(width))
 	both.add_child(PlaySettings.make(width))
 	both.add_child(SettingsPanel.new())
 	col.add_child(LGUi.button("Back", back, width))

@@ -118,45 +118,16 @@ func _playable() -> bool:
 	return _found in [SaveStore.FINE, SaveStore.OLDER_COPY]
 
 
-## The save as a string, to copy out or paste in. One box does both.
-func show_save(line := "") -> void:
+func show_save() -> void:
 	_clear("Copy or load a save")
-	_text(line if line != "" else "Copy this somewhere safe, or paste one in its place and load it.")
-	var box := TextEdit.new()
-	box.name = "Code"
-	box.custom_minimum_size = Vector2(WIDTH, 150)
-	box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	# Tab and a controller have to be able to get past it.
-	box.tab_input_mode = false
-	box.focus_mode = Control.FOCUS_CLICK if LGInput.is_gamepad() else Control.FOCUS_ALL
-	box.placeholder_text = "Paste a save here"
-	box.text = Game.export_code() if _playable() else ""
-	_col.add_child(box)
-	if _playable():
-		_col.add_child(LGUi.button("Copy", func(): DisplayServer.clipboard_set(Game.export_code()), WIDTH))
-	_col.add_child(LGUi.button("Load what's in the box", func(): _load(box.text), WIDTH))
-	if Game.can_go_back():
-		_col.add_child(LGUi.button("Swap back to the city before", _go_back, WIDTH))
+	var desk := SaveDesk.make(WIDTH, _playable())
+	desk.name = "Desk"
+	desk.loaded.connect(_again)
+	_col.add_child(desk)
 	_col.add_child(LGUi.button("Back", show_main, WIDTH))
-	for b: Node in _col.get_children():
-		if b is Button:
-			b.grab_focus()
-			break
-
-
-func _load(code: String) -> void:
-	var why := Game.import_code(code)
-	if why != "":
-		show_save(why)
-	else:
-		_again()
-
-
-func _go_back() -> void:
-	if Game.go_back():
-		_again()
-	else:
-		show_save("That one couldn't be read.")
+	for b: Node in _col.find_children("*", "Button", true, false):
+		(b as Button).grab_focus()
+		break
 
 
 ## The title again, over the city as it is now.

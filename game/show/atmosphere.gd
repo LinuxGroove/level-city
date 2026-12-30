@@ -66,6 +66,18 @@ func _ready() -> void:
 	add_child(we)
 	_set_clear(0.0)
 	add_child(_motes())
+	LGSettings.changed.connect(_on_setting)
+	Quality.apply(self)
+
+
+func _on_setting(_section: String, key: String, _value: Variant) -> void:
+	if key == "quality":
+		Quality.apply(self)
+
+
+func show_motes(on: bool) -> void:
+	_mote.emitting = on
+	_mote.visible = on
 
 
 ## How clean the air is, 0 to 1.

@@ -44,8 +44,16 @@ func perk(id: String) -> int:
 
 
 func perk_cost(id: String) -> int:
+	return _perk_cost_at(perk(id), id)
+
+
+func _perk_cost_at(owned: int, id: String) -> int:
 	var p := Catalog.perk(id)
-	return int(p.cost) + int(p.step) * perk(id)
+	return int(p.cost) + int(p.step) * owned
+
+
+func perk_deal(id: String, want := 1) -> Dictionary:
+	return Deal.of(_perk_cost_at.bind(id), perk(id), int(Catalog.perk(id).levels), want, points)
 
 
 func perk_maxed(id: String) -> bool:
@@ -62,11 +70,14 @@ func can_buy_perk(id: String) -> bool:
 	return not Catalog.perk(id).is_empty() and perk_open(id) and not perk_maxed(id) and points >= perk_cost(id)
 
 
-func buy_perk(id: String) -> bool:
+func buy_perk(id: String, want := 1) -> bool:
 	if not can_buy_perk(id):
 		return false
-	points -= perk_cost(id)
-	perks[id] = perk(id) + 1
+	var deal := perk_deal(id, want)
+	if not deal.able:
+		return false
+	points -= int(deal.price)
+	perks[id] = perk(id) + int(deal.count)
 	return true
 
 

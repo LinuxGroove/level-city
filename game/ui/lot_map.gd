@@ -14,7 +14,7 @@ func _draw() -> void:
 	var bounds := Street.bounds(place)
 	var from := bounds.position
 	var span := bounds.size
-	var k := minf(size.x / span.x, (size.y - 34) / span.y)
+	var k := minf(size.x / span.x, (size.y - 40) / span.y)
 	var off := Vector2((size.x - span.x * k) / 2, 0)
 	var at := func(p: Vector3) -> Vector2: return off + (Vector2(p.x, p.z) - from) * k
 	draw_rect(Rect2(off, span * k), Color("384a34"))
@@ -37,5 +37,7 @@ func _draw() -> void:
 		var f := -site.player.global_basis.z
 		var dir := Vector2(f.x, f.z).normalized()
 		draw_colored_polygon(PackedVector2Array([me + dir * 11, me + dir.rotated(2.5) * 8, me + dir.rotated(-2.5) * 8]), Color("6fd0ff"))
-	draw_string(SiteTheme.text_font, Vector2(0, size.y - 8), "Red: untouched.  Yellow: started.  Green outline: gone.  White dot: the van.  Blue: you.",
-		HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, SiteTheme.DIM)
+	var y := span.y * k + 18
+	for line: String in ["Red: untouched.  Yellow: started.  Green: gone.", "White dot: the van.  Blue: you."]:
+		draw_string(SiteTheme.text_font, Vector2(0, y), line, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, SiteTheme.DIM.lightened(0.2))
+		y += 18

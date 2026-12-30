@@ -11,6 +11,7 @@ A first person incremental game in Godot 4.7.2 (GDScript, Forward+, Jolt). It fo
 - `game/sim/boosts.gd`: the one place where marks on upgrades, awards, perks and a surge are added up. Ask `Progress` (`worth`, `damage_to`, `swings_per_second`, `pace`, `boosts()`), never the upgrade levels, so nothing is left out.
 - `game/sim/surge.gd`: the surge meter and Dot's rush jobs. Not saved, and it stands still while you're away.
 - `game/sim/num.gd`: every number on the screen: `Num.money` (rounds down), `Num.price` (rounds up), `Num.count`, `Num.plain`. Never format one by hand.
+- `game/sim/deal.gd`, `forecast.gd`, `offers.gd`: what several levels cost at once, what a purchase would change (tried on `Progress.imagine()`, never on you) and how many things you can afford. `Session.a_minute()` is what you've been earning lately.
 - `game/save/`: `SaveCodec` (a `Session` to text and back, versions, the copied string), `SaveStore` (which copy to read, older copies, never losing one it can't read) and `SaveShelf`/`BrowserShelf` (files, or `localStorage` in a browser).
 - `game/game.gd`: the autoload `Game` joins the `Session` to the engine: real time in, autosaves out, signals passed on.
 - `game/world/`: shows the sim. `Site` runs a district (`Progress.place`), `Street` builds the place, `House` turns a `Lot` into nodes while you're near and one merged mesh when you're not, `Debris` is a fixed pool of bodies, `Thrown` is a thing in the air, `Mats` holds every material by the name the models use.
@@ -24,6 +25,7 @@ A first person incremental game in Godot 4.7.2 (GDScript, Forward+, Jolt). It fo
 - `game/show/` only reads. A new thing to see gets a number in `Look`, never a place in the save.
 - Repeated things go through `Batch.put` or `Street.many`, never one node each. Run `tools/measure.tscn` before and after.
 - To change what's saved, raise `SaveCodec.VERSION`, add a step to `_migrate` and a test with an old save. Loading must cope with any text at all.
+- Screens: `Rails` are the tabs at the sides, `Clipboard` the glass sheet they open. A new page is a row in `Clipboard.PAGES`, an action `page_<id>`, an `Icon` and a case in `_build`. Anything you buy is a `BuyCard` whose offer is asked for again on every refresh. Plates come from `SiteTheme.plate` (`Glass`), buttons on them from `Glass.button`. Nothing on a sheet may cover the middle of the screen.
 - Upgrades, marks, awards, perks, surges and jobs are tables in `tools/balance.py`. A new row needs no code if it gives a boost that's in `BOOSTS`. A perk comes after the one it needs. The script fails if any bot is stuck, or a later city takes longer than the one before.
 - Whatever grows for ever has to grow evenly: a city's toughness, its reputation and the Seasoned perk all go up by steps, not by shares, so nobody hits a wall.
 - Nothing respawns. Every change to the city goes in a `Lot`, so it's in the save.

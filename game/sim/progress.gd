@@ -120,6 +120,27 @@ func worth(value: float, chain := 1.0, clean := false, shot := false) -> float:
 			* Rules.crew_bonus(crew()) * Rules.depot_bonus(level("depot")) * float(up.pay))
 
 
+## Everything that multiplies what you're paid, but for the city, the chain and
+## luck: x1 for somebody with nothing.
+func pay_rate() -> float:
+	return Rules.payout(1.0, 1.0, level("salvage_rate")) * Rules.crew_bonus(crew()) * Rules.depot_bonus(level("depot")) * float(boosts().pay)
+
+
+## Somebody just like you, outside a surge, to try things out on: see Forecast.
+func imagine() -> Progress:
+	var p := Progress.new()
+	p.career.city = career.city
+	p.career.awards = career.awards
+	p.career.perks = career.perks.duplicate()
+	p.levels = levels.duplicate()
+	p.tools = tools.duplicate()
+	p.held = held
+	p.district = district
+	p.place = place
+	p.guns = guns
+	return p
+
+
 func pay(value: float, chain := 1.0, clean := false, shot := false) -> float:
 	return receive(worth(value, chain, clean, shot))
 
@@ -137,7 +158,16 @@ func receive(got: float) -> float:
 
 
 func upgrade_price(id: String) -> float:
-	return _cost(Rules.upgrade_price(Catalog.upgrade(id), level(id)))
+	return _upgrade_price_at(level(id), id)
+
+
+func _upgrade_price_at(owned: int, id: String) -> float:
+	return _cost(Rules.upgrade_price(Catalog.upgrade(id), owned))
+
+
+## What `want` more levels come to, or as many as you can afford: see Deal.
+func upgrade_deal(id: String, want := 1) -> Dictionary:
+	return Deal.of(_upgrade_price_at.bind(id), level(id), int(Catalog.upgrade(id).levels), want, money)
 
 
 func tool_price(id: String) -> float:
@@ -145,7 +175,15 @@ func tool_price(id: String) -> float:
 
 
 func tune_price(id: String) -> float:
-	return _cost(Rules.tune_price(Catalog.tool(id), int(tools[id])))
+	return _tune_price_at(int(tools[id]), id)
+
+
+func _tune_price_at(fitted: int, id: String) -> float:
+	return _cost(Rules.tune_price(Catalog.tool(id), fitted))
+
+
+func tune_deal(id: String, want := 1) -> Dictionary:
+	return Deal.of(_tune_price_at.bind(id), int(tools[id]), int(boosts().tune_ups), want, money)
 
 
 func permit_price(d: int) -> float:
@@ -166,10 +204,13 @@ func upgrade_open(id: String) -> bool:
 	return int(Catalog.upgrade(id).district) <= district
 
 
-func buy_upgrade(id: String) -> bool:
-	if maxed(id) or not upgrade_open(id) or not _spend(upgrade_price(id)):
+func buy_upgrade(id: String, want := 1) -> bool:
+	if maxed(id) or not upgrade_open(id):
 		return false
-	levels[id] = level(id) + 1
+	var deal := upgrade_deal(id, want)
+	if not deal.able or not _spend(deal.price):
+		return false
+	levels[id] = level(id) + int(deal.count)
 	changed.emit()
 	return true
 
@@ -211,10 +252,13 @@ func can_tune(id: String) -> bool:
 	return id != "bare_hands" and tools.has(id) and int(tools[id]) < int(boosts().tune_ups)
 
 
-func buy_tune_up(id: String) -> bool:
-	if not can_tune(id) or not _spend(tune_price(id)):
+func buy_tune_up(id: String, want := 1) -> bool:
+	if not can_tune(id):
 		return false
-	tools[id] = int(tools[id]) + 1
+	var deal := tune_deal(id, want)
+	if not deal.able or not _spend(deal.price):
+		return false
+	tools[id] = int(tools[id]) + int(deal.count)
 	changed.emit()
 	return true
 

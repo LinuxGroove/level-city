@@ -21,6 +21,8 @@ const COUNTDOWN := 6.0
 const SIGN_AT := 0.5
 ## The most time away that counts, for one absence.
 const AWAY_MOST := 8.0 * 3600.0
+## What you earn a minute is judged over about this many seconds.
+const JUDGED := 240.0
 
 var city := City.new()
 var progress := Progress.new()
@@ -33,6 +35,8 @@ var chain := 1.0
 var chain_left := 0.0
 var rng := RandomNumberGenerator.new()
 var _links := 0
+var _taken := 0.0          ## What came in lately, fading as it gets older.
+var _worked := 0.0         ## Seconds it came in over, fading alike.
 var _falling := {}         ## Lot: seconds until it goes.
 
 
@@ -53,6 +57,7 @@ func tick(delta: float) -> void:
 		var step := minf(delta, _soonest())
 		delta -= step
 		clock += step
+		_fade(step)
 		if chain_left > 0.0:
 			chain_left -= step
 			if chain_left <= 1e-9:
@@ -64,6 +69,23 @@ func tick(delta: float) -> void:
 		surge.tick(step)
 		if surge.wants_job:
 			_ring()
+
+
+func _fade(step: float) -> void:
+	var kept := exp(-step / JUDGED)
+	_taken *= kept
+	_worked = _worked * kept + JUDGED * (1.0 - kept)
+
+
+## What you've been earning a minute lately, or 0 if it's too soon to say. It's
+## not saved.
+func a_minute() -> float:
+	return _taken / _worked * 60.0 if _worked >= 20.0 else 0.0
+
+
+func _took(amount: float) -> void:
+	_taken += amount
+	career.count("earned", amount)
 
 
 ## Seconds until the next thing that happens by itself.
@@ -103,7 +125,7 @@ func break_thing(lot: Lot, i: int, shot := false) -> Dictionary:
 	var at := chain
 	var paid := progress.pay(t.value, at, clean, shot)
 	career.count("things")
-	career.count("earned", paid)
+	_took(paid)
 	if clean:
 		career.count("clean")
 	_bump_chain()
@@ -159,7 +181,7 @@ func _collapse(lot: Lot, at: float) -> void:
 	lot.cleared_at = at
 	progress.count_broken(lot.building.id)
 	career.count("buildings")
-	career.count("earned", shell + rest)
+	_took(shell + rest)
 	if city.in_district(lot.district()).all(func(l: Lot) -> bool: return l.down):
 		career.count("districts")
 	earned.emit(shell + rest, lot.building)
@@ -259,7 +281,7 @@ func _on_job_over(job: Dictionary, won: bool) -> void:
 	career.count("jobs")
 	var bonus := progress.receive(job.made * float(Catalog.data().jobs.bonus))
 	job["bonus"] = bonus
-	career.count("earned", bonus)
+	_took(bonus)
 	_start_surge(float(Catalog.data().jobs.surge))
 
 
@@ -302,14 +324,16 @@ func sign_contract() -> int:
 	career.count("cities")
 	city = City.new(career.city)
 	clock = 0.0
+	_taken = 0.0
+	_worked = 0.0
 	surge.wait = _job_wait()
 	progress.start_city()
 	ease_props()
 	return got
 
 
-func buy_perk(id: String) -> bool:
-	if not career.buy_perk(id):
+func buy_perk(id: String, want := 1) -> bool:
+	if not career.buy_perk(id, want):
 		return false
 	ease_props()
 	progress.take_start_tools()    # Also says that things have changed.

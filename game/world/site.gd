@@ -62,7 +62,11 @@ func _ready() -> void:
 	clipboard = Clipboard.new()
 	add_child(clipboard)
 	clipboard.site = self
-	clipboard.closed.connect(_grab)
+	clipboard.opened.connect(hud.make_room)
+	clipboard.closed.connect(func():
+		hud.make_room("")
+		_grab())
+	hud.rails.picked.connect(func(page: String): open_clipboard(page))
 	pause = PauseMenu.new()
 	add_child(pause)
 	pause.closed.connect(_grab)
@@ -126,16 +130,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		pause.open()
 	elif event.is_action_pressed("clipboard"):
 		get_viewport().set_input_as_handled()
-		open_clipboard("me")
+		open_clipboard(clipboard.page)
 	elif event.is_action_pressed("survey"):
 		survey(not _survey)
+	else:
+		for p in Clipboard.PAGES:
+			if event.is_action_pressed("page_" + p.id):
+				get_viewport().set_input_as_handled()
+				open_clipboard(p.id)
 
 
+## A page at the side of the screen, or away with it if it's the one that's up.
 func open_clipboard(page: String) -> void:
 	player.active = false
-	hud.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	clipboard.open(page)
+	clipboard.toggle(page)
 
 
 ## Up in the air for a look round. You stay where you are.
@@ -170,6 +179,12 @@ func travel(to: int) -> void:
 	if not Game.session.travel(to):
 		return
 	Game.save_game()
+	LGScenes.change_scene("res://game/world/site.tscn")
+
+
+## There's another game in Game now: a save was loaded. Makes the place again.
+func start_over() -> void:
+	player.carry.put_down()
 	LGScenes.change_scene("res://game/world/site.tscn")
 
 

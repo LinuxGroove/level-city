@@ -1,0 +1,23 @@
+class_name Offers
+extends RefCounted
+## How many things you could buy this minute, for the badges at the sides of
+## the screen.
+
+
+static func count(s: Session, page: String) -> int:
+	var p := s.progress
+	var n := 0
+	match page:
+		"me":
+			for u: Dictionary in Catalog.upgrades():
+				n += int(p.upgrade_open(u.id) and p.upgrade_deal(u.id).able)
+		"tools":
+			for t: Dictionary in Catalog.tools():
+				n += int(p.on_sale(t.id) and p.money >= p.tool_price(t.id) or p.can_tune(t.id) and p.tune_deal(t.id).able)
+		"map":
+			n += int(s.permit_open() and p.money >= p.permit_price(p.district + 1))
+		"name":
+			for k: Dictionary in Catalog.perks():
+				n += int(s.career.can_buy_perk(k.id))
+			n += int(s.can_sign())
+	return n

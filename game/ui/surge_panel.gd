@@ -55,7 +55,7 @@ func _ready() -> void:
 				_news_line = b
 	Game.awarded.connect(func(a: Dictionary): tell("Award: " + a.name, "%s, for good" % Boosts.words(a.gives)))
 	Game.job_over.connect(_on_job_over)
-	Game.surge_changed.connect(func(): _started())
+	Game.surge_changed.connect(_started)
 
 
 ## A line of good news. They wait their turn.

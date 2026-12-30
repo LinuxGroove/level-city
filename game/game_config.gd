@@ -24,6 +24,9 @@ const SETTING_DEFAULTS := {
 		"scheme": OnlineServer.SCHEME,
 		"server_key": OnlineServer.SERVER_KEY,
 	},
+	"video": {
+		"quality": Quality.HIGH,
+	},
 	"play": {
 		"invert_look": false,
 		"mouse_sensitivity": 0.25,
@@ -62,6 +65,10 @@ const ACTIONS := {
 	"tool_1": ["key:1"], "tool_2": ["key:2"], "tool_3": ["key:3"], "tool_4": ["key:4"], "tool_5": ["key:5"],
 	"tool_6": ["key:6"], "tool_7": ["key:7"],
 	"clipboard": ["key:Tab", "joy:back"],
+	# A page of the clipboard each: see Clipboard.PAGES.
+	"page_me": ["key:U"], "page_tools": ["key:T"], "page_map": ["key:M"],
+	"page_name": ["key:P"], "page_awards": ["key:K"], "page_settings": ["key:O"],
+	"buy_amount": ["key:B", "joy:x"],
 	"pause": ["key:Escape", "joy:start"],
 }
 

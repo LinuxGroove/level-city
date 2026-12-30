@@ -17,3 +17,8 @@ static func make(width := 480) -> PlaySettings:
 			["Field of view", FOV, "fov"], ["Rumble", SettingsPanel.ON_OFF, "rumble"], ["Guns", SettingsPanel.ON_OFF, "guns"]]:
 		p.add_child(LGCycler.make(r[0], r[1], LGSettings.get_value("play", r[2]), func(v): LGSettings.set_value("play", r[2], v), width))
 	return p
+
+
+## The one graphics setting the shared list doesn't have.
+static func quality(width: int) -> LGCycler:
+	return LGCycler.make("Graphics", Quality.NAMES, Quality.level(), func(v): LGSettings.set_value("video", "quality", v), width)

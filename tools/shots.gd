@@ -185,7 +185,7 @@ func shot_clipboard() -> void:
 	site.player.global_position = site.van.global_position + Vector3(0, 0.3, 3)
 	site.player.face(site.van.global_position + Vector3.UP)
 	await _frames(5)
-	site.open_clipboard("me")
+	site.clipboard.open("me")
 	await _frames(5)
 
 
@@ -356,7 +356,7 @@ func shot_rowmap() -> void:
 	Game.progress.levels["crew"] = 1
 	for i: int in [0, 1, 5]:
 		Game.city.in_district(1)[i].down = true
-	site.open_clipboard("map")
+	site.clipboard.open("map")
 	await _frames(5)
 
 
@@ -480,7 +480,7 @@ func _travelled() -> void:
 
 func shot_name() -> void:
 	await _travelled()
-	site.open_clipboard("name")
+	site.clipboard.open("name")
 	await _frames(4)
 
 
@@ -491,20 +491,20 @@ func shot_name_more() -> void:
 
 func shot_awards() -> void:
 	await _travelled()
-	site.open_clipboard("awards")
+	site.clipboard.open("awards")
 	await _frames(4)
 
 
 func shot_sign() -> void:
 	await _travelled()
-	site.open_clipboard("sign")
+	site.clipboard.open("sign")
 	await _frames(4)
 
 
 func shot_me_scientific() -> void:
 	await _travelled()
 	Num.style = Num.SCIENTIFIC
-	site.open_clipboard("me")
+	site.clipboard.open("me")
 	await _frames(4)
 
 
@@ -517,3 +517,58 @@ func shot_surge() -> void:
 	Game.session.surge.begin(20.0)
 	Game.awarded.emit(Catalog.awards()[1])
 	await _frames(6)
+
+
+# --- The glass --------------------------------------------------------------------
+
+## Somebody busy, with a sheet open and one of its cards picked out.
+func _sheet(page: String, card := "", scroll := 0) -> void:
+	await _stand(Vector3(3, 0.1, 16.5), Vector3(0, 2.0, 5), 10)
+	Game.session._took(5400.0)
+	Game.session.tick(200.0)
+	Game.session.surge.stop()
+	site.clipboard.open(page)
+	await _frames(4)
+	site.clipboard._scroll.scroll_vertical = scroll
+	for c: BuyCard in site.clipboard._cards:
+		if c.id == card:
+			c.button.grab_focus()
+	site.hud.rails.recount()
+	await get_tree().create_timer(0.4).timeout
+
+
+func shot_glass_hud() -> void:
+	Num.style = Num.SHORT
+	_kit(["work_gloves", "axe", "pickaxe"], "pickaxe", 9, 6182)
+	await _sheet("me")
+	site.clipboard.close()
+	await _frames(20)
+	site.hud.rails.recount()
+
+
+func shot_glass_upgrades() -> void:
+	_kit(["work_gloves", "axe", "pickaxe"], "pickaxe", 9, 6182)
+	await _sheet("me", "swing_speed")
+	site.clipboard._picker.pick(10)
+	await _frames(4)
+
+
+func shot_glass_tools() -> void:
+	_kit(["work_gloves", "axe", "pickaxe"], "pickaxe", 9, 26182)
+	await _sheet("tools", "sledgehammer")
+
+
+func shot_glass_name() -> void:
+	await _travelled()
+	await _sheet("name", "good_name", 90)
+
+
+func shot_glass_settings() -> void:
+	_kit(["work_gloves", "axe"], "axe", 5, 640)
+	await _sheet("settings")
+
+
+func shot_glass_low() -> void:
+	LGSettings.set_value("video", "quality", Quality.LOW, false)
+	_kit(["work_gloves", "axe"], "axe", 5, 640)
+	await _sheet("map")

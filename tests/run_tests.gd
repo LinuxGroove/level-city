@@ -838,13 +838,13 @@ func _test_screens() -> void:
 	var site := await _site()
 	Game.progress.money = 5000.0
 	site.player.global_position = site.van.global_position + Vector3(0, 0.3, 2.5)
-	for page: Array in Clipboard.PAGES:
-		site.open_clipboard(page[0])
+	for page: Dictionary in Clipboard.PAGES:
+		site.clipboard.open(page.id)
 		await get_tree().process_frame
 		await get_tree().process_frame
-		check(site.clipboard.visible and not site.player.active, "the %s page opens" % page[1])
-	site.open_clipboard("tools")
-	site.clipboard._buy("work_gloves", Game.progress.buy_tool.bind("work_gloves"))
+		check(site.clipboard.is_open and site.clipboard._list.get_child_count() > 0, "the %s page opens" % page.name)
+	site.clipboard.open("tools")
+	(site.clipboard._list.find_child("work_gloves", true, false) as Button).pressed.emit()
 	await get_tree().process_frame
 	check(Game.progress.held == "work_gloves", "the van sells gloves")
 	site.clipboard.close()
@@ -860,7 +860,7 @@ func _test_screens() -> void:
 	var title: Node = (load("res://game/ui/title.tscn") as PackedScene).instantiate()
 	add_child(title)
 	await _frames(2)
-	for show: Callable in [title.show_settings, title.show_about, title._ask_new, title.show_save, title._load.bind("junk"), title.show_main]:
+	for show: Callable in [title.show_settings, title.show_about, title._ask_new, title.show_save, title.show_main]:
 		show.call()
 		await get_tree().process_frame
 		check(title._col.find_children("*", "Button", true, false).size() > 0, "every title page has a way back")
@@ -1274,10 +1274,242 @@ func _test_the_new_pages() -> void:
 	for page: String in ["awards", "sign"]:
 		site.open_clipboard(page)
 		await get_tree().process_frame
-		check(site.clipboard._list.find_children("*", "Label", true, false).size() > 4, "the %s page has something on it" % page)
+		check(site.clipboard._list.find_children("*", "Label", true, false).size() > 3, "the %s page has something on it" % page)
 	Game.session.surge.offer({"id": "things", "count": 3, "seconds": 30.0})
 	Game.session.surge.begin(5.0)
 	await _frames(3)
 	check(site.hud._surge._job_plate.visible and site.hud._surge._surge_plate.visible, "the surge and the job are on the screen")
+	site.queue_free()
+	await _frames(2)
+
+
+# --- Buying in bulk, forecasts and the side sheets ----------------------------------
+
+func _test_buying_many_costs_the_same() -> void:
+	for want: int in [1, 10, 100, Deal.MOST]:
+		var a := Progress.new()
+		a.district = 1
+		a.money = 3.3e6
+		var b := a.imagine()
+		b.money = a.money
+		for u: Dictionary in Catalog.upgrades():
+			var deal := a.upgrade_deal(u.id, want)
+			var had := a.money
+			var did := a.buy_upgrade(u.id, want)
+			check(did == bool(deal.able), "%s x%d does what its price says" % [u.name, want])
+			if did:
+				for i in int(deal.count):
+					b.buy_upgrade(u.id)
+				check(a.level(u.id) == int(deal.count) and near(had - a.money, deal.price), "and takes just that")
+			if did and want == Deal.MOST:
+				check(a.maxed(u.id) or a.money < a.upgrade_price(u.id), "Max leaves nothing over that would buy another")
+		check(near(a.money, b.money) and a.levels == b.levels, "x%d comes to the same as one at a time" % want)
+	var p := Progress.new()
+	check(not p.upgrade_deal("strength", Deal.MOST).able and p.upgrade_deal("strength", Deal.MOST).count == 1, "with no money, Max shows the price of one")
+	p.levels["strength"] = 37
+	p.money = 1e12
+	check(p.upgrade_deal("strength", 100).count == 3 and p.buy_upgrade("strength", 100) and p.level("strength") == 40, "it stops at the last level")
+	check(not p.buy_upgrade("strength", 100) and p.upgrade_deal("strength", 10).count == 0, "and sells no more")
+	check(p.buy_tool("work_gloves") and p.buy_tune_up("work_gloves", 100) and int(p.tools["work_gloves"]) == 4, "tune-ups come by the lot too")
+	var c := Career.new()
+	for k: Dictionary in Catalog.perks():
+		if k.id != "seasoned":
+			c.perks[k.id] = int(k.levels)
+	c.points = 100
+	var deal := c.perk_deal("seasoned", Deal.MOST)
+	check(c.buy_perk("seasoned", Deal.MOST) and c.points == 100 - int(deal.price) and c.points < c.perk_cost("seasoned") and c.points >= 0, "and perks, never past what you have")
+
+
+func _test_forecasts_come_true() -> void:
+	var p := Game.progress
+	p.district = 1
+	p.money = 1e9
+	p.levels = {"strength": 9, "salvage_rate": 6}
+	var before := p.to_dict().duplicate(true)
+	var after := p.imagine()
+	after.levels["strength"] = 10
+	var said := Forecast.changes(p, after)
+	Forecast.pace(after, Forecast.stock(Game.city, 0))
+	Tips.upgrade("strength", 10)
+	Tips.tool("axe", 1)
+	Tips.perk("good_name", 1)
+	check(JSON.stringify(p.to_dict()) == JSON.stringify(before), "looking ahead changes nothing")
+	var plate := Catalog.thing("dinner_plate")
+	var want := after.damage_to(plate)
+	p.buy_upgrade("strength")
+	check(p.damage_to(plate) == want, "and what it says is what you get")
+	check(said.any(func(r: Array): return r[0] == "Strength" and r[1] == "10" and r[2] == "11"), "with the strength it says: %s" % [said])
+	check(said.any(func(r: Array): return r[0] == "Damage" and r[3] == "+30.8%"), "and the mark counted in: %s" % [said])
+	p.levels["salvage_rate"] = 6
+	after = p.imagine()
+	after.levels["salvage_rate"] = 7
+	var rows := Forecast.changes(p, after)
+	var gain := p.pay_rate()
+	var paid := p.worth(1000.0)
+	p.buy_upgrade("salvage_rate")
+	check(rows.size() == 1 and rows[0][3] == Forecast.share(p.pay_rate() / gain - 1.0) and near(p.worth(1000.0) / paid, p.pay_rate() / gain), "money too: %s" % [rows])
+	var here := Forecast.stock(Game.city, 0)
+	check(here.size() > 20 and Forecast.pace(p, here) > 0.0, "there's something here to go by")
+	for u: Dictionary in Catalog.upgrades():
+		after = p.imagine()
+		after.levels[u.id] = p.level(u.id) + 1
+		check(Forecast.pace(after, here) >= Forecast.pace(p, here), "%s never makes you slower" % u.name)
+	check(Forecast.payback(300.0, 100.0, 0.5) == 6.0 and Forecast.payback(300.0, 0.0, 0.5) == INF, "a price over what it adds")
+
+
+func _test_what_you_earn_a_minute() -> void:
+	var s := Session.new()
+	check(s.a_minute() == 0.0, "nobody can say yet")
+	for i in 600:
+		s._took(10.0)
+		s.tick(1.0)
+	check(absf(s.a_minute() - 600.0) < 8.0, "ten a second is 600 a minute (%.1f)" % s.a_minute())
+	for i in 1200:
+		s.tick(1.0)
+	check(s.a_minute() < 10.0, "and it fades when you stop")
+
+
+func _test_badges() -> void:
+	var s := Game.session
+	check(Offers.count(s, "me") == 0 and Offers.count(s, "name") == 0 and Offers.count(s, "settings") == 0, "nothing glows when you're broke")
+	s.progress.money = 11.0
+	check(Offers.count(s, "me") == 1, "one thing for eleven dollars")
+	s.progress.money = 150.0
+	check(Offers.count(s, "tools") == 1, "gloves")
+	_all_down(0.6)
+	check(Offers.count(s, "name") == 1, "another city to sign for")
+	s.career.points = 1
+	check(Offers.count(s, "name") == 4, "and a perk on each branch")
+
+
+func _test_side_sheets() -> void:
+	var site := await _site()
+	Game.progress.money = 5000.0
+	site.hud.rails.recount()
+	check(site.hud.rails.offers("me") >= 6 and site.hud.rails.offers("settings") == 0, "the rail says there's something to buy")
+	var clip := site.clipboard
+	var middle := site.get_viewport().get_visible_rect().size / 2.0
+	for page: Dictionary in Clipboard.PAGES:
+		clip.open(page.id)
+		await get_tree().create_timer(0.3).timeout
+		check(not clip._sheet.get_rect().grow(40).has_point(middle), "the %s page leaves the middle clear" % page.name)
+		check(clip._sheet.size.x <= Clipboard.WIDTH + 1 and clip._list.size.x <= Clipboard.INSIDE + 5, "%s fits its sheet (%s, %s)" % [page.name, clip._sheet.size, clip._list.get_combined_minimum_size()])
+	clip.open("me")
+	check(not site.hud._centre.visible and site.hud.visible, "the sights are put away, the money isn't")
+	clip._picker.pick(10)
+	var card: BuyCard = clip._cards[0]
+	check(card.button.text.begins_with("10x\n$") and not card.button.disabled, "ten at once: %s" % card.button.text)
+	card.button.pressed.emit()
+	check(Game.progress.level("strength") == 10 and card._level.text == "10", "bought with one press")
+	card.button.grab_focus()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(clip._tip.visible and clip._tip._shown.rows.size() >= 2, "and the card you're on says what more would do")
+	check(not clip._tip.get_rect().has_point(middle), "without covering the middle")
+	clip._picker.pick(Deal.MOST)
+	Game.progress.money = 0.0
+	clip.refresh()
+	check(card.button.disabled, "with no money it can't be pressed")
+	site.open_clipboard("me")
+	check(not clip.is_open and site.player.active and site.hud._centre.visible, "the same tab again puts it away")
+	await get_tree().create_timer(0.3).timeout
+	check(not clip.visible, "out of sight")
+	site.queue_free()
+	await _frames(2)
+
+
+func _test_settings_page() -> void:
+	var site := await _site()
+	var clip := site.clipboard
+	clip.open("settings")
+	var before := float(LGSettings.get_value("audio", "music"))
+	var row: VolumeRow = clip._list.find_children("*", "", true, false).filter(func(n): return n is VolumeRow)[1]
+	LGSettings.set_value("audio", "music", 0.4)
+	row._turn(0.4)
+	row.toggle()
+	check(float(LGSettings.get_value("audio", "music")) == 0.0, "music off")
+	row.toggle()
+	check(float(LGSettings.get_value("audio", "music")) == 0.4, "and on again as loud as it was")
+	LGSettings.set_value("audio", "music", before)
+	var air: Atmosphere = site.find_children("*", "", true, false).filter(func(n): return n is Atmosphere)[0]
+	for q: Array in Quality.NAMES:
+		LGSettings.set_value("video", "quality", q[0])
+		check(air.environment.ssao_enabled == Quality.TABLE[q[0]].ssao and (clip._sheet.material != null) == (q[0] != Quality.LOW), "%s quality takes at once" % q[1])
+	LGSettings.set_value("video", "quality", Quality.HIGH)
+	var desk: SaveDesk = clip._list.find_children("*", "", true, false).filter(func(n): return n is SaveDesk)[0]
+	var was := Game.session
+	desk.load_code("junk")
+	check(Game.session == was and desk._news.text != "", "junk isn't loaded, and it says so")
+	var code := Game.export_code()
+	Game.progress.money = 77.0
+	desk.loaded.disconnect(desk.loaded.get_connections()[0].callable)    # The test isn't a scene to change.
+	desk._box.text = code
+	var b: Button = desk.get_children().filter(func(n): return n is Button and n.text.begins_with("Load"))[0]
+	b.pressed.emit()
+	check(Game.progress.money == 77.0, "one press only asks")
+	b.pressed.emit()
+	check(Game.progress.money == 0.0, "the second does it")
+	site.queue_free()
+	await _frames(2)
+
+
+func _press(code: Key, letter := 0) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = code
+		e.keycode = code
+		e.unicode = letter if down else 0
+		e.pressed = down
+		get_viewport().push_input(e, true)
+	await get_tree().process_frame
+
+
+func _click(at: Vector2) -> void:
+	var m := InputEventMouseMotion.new()
+	m.position = at
+	get_viewport().push_input(m, true)
+	for down: bool in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.position = at
+		e.pressed = down
+		get_viewport().push_input(e, true)
+	await get_tree().process_frame
+
+
+func _test_sheets_by_hand() -> void:
+	LGInput.extend_ui_actions()
+	var site := await _site()
+	Game.progress.money = 5000.0
+	var clip := site.clipboard
+	await _press(KEY_U)
+	check(clip.is_open and clip.page == "me", "U opens the upgrades")
+	await get_tree().create_timer(0.3).timeout
+	await _click(clip._cards[0].button.get_global_rect().get_center())
+	check(Game.progress.level("strength") == 1, "a click on a price buys")
+	await get_tree().process_frame
+	check(clip._tip.visible, "with the tooltip up")
+	await _press(KEY_B)
+	check(clip.amount == 10, "B goes to ten at once")
+	await _click((site.hud.rails._tabs["awards"].button as Button).get_global_rect().get_center())
+	check(clip.is_open and clip.page == "awards", "a tab on the other side changes page")
+	await _press(KEY_K)
+	check(not clip.is_open and site.player.active, "its key again puts it away")
+	await _press(KEY_TAB)
+	check(clip.is_open and clip.page == "awards", "Tab goes back to the page you were on")
+	await _click(site.get_viewport().get_visible_rect().size / 2.0)
+	check(not clip.is_open, "and a click on the city goes back to it")
+	clip.open("settings")
+	await get_tree().create_timer(0.3).timeout
+	var box: TextEdit = clip._list.find_child("Code", true, false)
+	box.text = ""
+	box.grab_focus()
+	await _press(KEY_U, 117)
+	await _press(KEY_K, 107)
+	await _press(KEY_B, 98)
+	await _press(KEY_BACKSPACE)
+	check(clip.is_open and clip.page == "settings" and box.text == "uk", "typing in the save box is only typing (%s)" % box.text)
+	await _press(KEY_ESCAPE)
+	check(not clip.is_open and not get_tree().paused, "Esc puts it away without pausing")
 	site.queue_free()
 	await _frames(2)

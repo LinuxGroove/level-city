@@ -45,6 +45,11 @@ var _count_left := 0.0
 var _wind_bar: ProgressBar
 var _rounds: Label
 var _surge: SurgePanel
+var rails: Rails
+## Everything round the middle of the screen, put away while a page is open.
+var _centre: Control
+var _low: VBoxContainer
+var _rack_plate: Control
 
 
 func _ready() -> void:
@@ -53,10 +58,16 @@ func _ready() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
+	_centre = Control.new()
+	_centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_centre)
 	_top()
 	_tag_box()
 	_middle()
 	_bottom()
+	rails = Rails.new()
+	_root.add_child(rails)
 	_shown_money = Game.progress.money
 	Game.progress_changed.connect(_refresh)
 	refresh_hands.call_deferred()
@@ -66,8 +77,8 @@ func _ready() -> void:
 	_district()
 
 
-func _place(c: Control, preset: Control.LayoutPreset, offset: Vector2) -> void:
-	_root.add_child(c)
+func _place(c: Control, preset: Control.LayoutPreset, offset: Vector2, on: Control = _root) -> void:
+	on.add_child(c)
 	c.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE)
 	c.grow_horizontal = Control.GROW_DIRECTION_BOTH if preset in [Control.PRESET_CENTER_TOP, Control.PRESET_CENTER, Control.PRESET_CENTER_BOTTOM] \
 			else Control.GROW_DIRECTION_BEGIN if preset in [Control.PRESET_TOP_RIGHT, Control.PRESET_BOTTOM_RIGHT] else Control.GROW_DIRECTION_END
@@ -133,7 +144,7 @@ func _tag_box() -> void:
 	col.add_child(_tag_line)
 	_tag_bar = SiteTheme.bar(150, 6)
 	col.add_child(_tag_bar)
-	_root.add_child(_tag)
+	_centre.add_child(_tag)
 	_tag.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 	_tag.offset_left = 54
 	_tag.offset_top = 22
@@ -149,19 +160,19 @@ func _middle() -> void:
 	s.set_border_width_all(1)
 	dot.add_theme_stylebox_override("panel", s)
 	dot.custom_minimum_size = Vector2(6, 6)
-	_place(dot, Control.PRESET_CENTER, Vector2.ZERO)
+	_place(dot, Control.PRESET_CENTER, Vector2.ZERO, _centre)
 	_wind_bar = SiteTheme.bar(90, 6)
 	_wind_bar.visible = false
-	_place(_wind_bar, Control.PRESET_CENTER, Vector2(0, 26))
+	_place(_wind_bar, Control.PRESET_CENTER, Vector2(0, 26), _centre)
 	_rounds = SiteTheme.label("", 20)
 	_rounds.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_rounds.add_theme_constant_override("outline_size", 8)
 	_rounds.add_theme_color_override("font_outline_color", Color(0.1, 0.12, 0.18, 0.9))
-	_place(_rounds, Control.PRESET_BOTTOM_RIGHT, Vector2(-26, -26))
+	_place(_rounds, Control.PRESET_BOTTOM_RIGHT, Vector2(-26, -26), _centre)
 	_chain = SiteTheme.label("", 22)
 	_chain.add_theme_constant_override("outline_size", 6)
 	_chain.add_theme_color_override("font_outline_color", Color(0.1, 0.12, 0.18, 0.8))
-	_place(_chain, Control.PRESET_CENTER, Vector2(0, 120))
+	_place(_chain, Control.PRESET_CENTER, Vector2(0, 120), _centre)
 	_count = SiteTheme.label("", 54, SiteTheme.YELLOW)
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_count.add_theme_constant_override("outline_size", 12)
@@ -172,7 +183,7 @@ func _middle() -> void:
 	_survey_plate = SiteTheme.plate(10)
 	_survey_plate.visible = false
 	_survey_plate.add_child(_survey_tag)
-	_place(_survey_plate, Control.PRESET_CENTER_TOP, Vector2(0, 104))
+	_place(_survey_plate, Control.PRESET_CENTER_TOP, Vector2(0, 104), _centre)
 	_card = SiteTheme.plate(20)
 	_card_col = VBoxContainer.new()
 	_card.add_child(_card_col)
@@ -185,6 +196,7 @@ func _bottom() -> void:
 	col.alignment = BoxContainer.ALIGNMENT_END
 	col.add_theme_constant_override("separation", 12)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_low = col
 	_root.add_child(col)
 	col.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	col.offset_top = -300
@@ -210,8 +222,22 @@ func _bottom() -> void:
 	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_tools = HBoxContainer.new()
 	_tools.add_theme_constant_override("separation", 6)
+	_rack_plate = holder
 	holder.add_child(_tools)
 	col.add_child(holder)
+
+
+## Makes room for a page of the clipboard: "" when there's none open.
+func make_room(page: String) -> void:
+	var side := "" if page == "" else Clipboard.side_of(page)
+	rails.mark(page)
+	_centre.visible = page == ""
+	_rack_plate.visible = page == ""
+	_surge.visible = side != "left"
+	_card.modulate.a = 0.0 if side == "right" else 1.0
+	var taken := Rails.EDGE + Rails.WIDTH + Clipboard.WIDTH + 20.0
+	_low.offset_left = taken if side == "left" else 0.0
+	_low.offset_right = -taken if side == "right" else 0.0
 
 
 # --- Keeping it up to date ------------------------------------------------------
@@ -288,7 +314,7 @@ func _process(delta: float) -> void:
 
 func _hints() -> void:
 	var p := Game.progress
-	(_prompt.get_parent() as Control).visible = site != null and site.at_van()
+	(_prompt.get_parent() as Control).visible = site != null and site.at_van() and _centre.visible
 	var show := ""
 	if p.broken.is_empty() and Game.session.career.city == 1:
 		show = "swing" if site.nearest_house(site.player.global_position) and site.distance_to(site.nearest_house(site.player.global_position), site.player.global_position) < 0.5 else "move"
@@ -302,7 +328,7 @@ func _hints() -> void:
 		show = "lift" if int(p.notes.get("threw", 0)) < 3 else ""
 	elif _needs_heavy() and int(p.notes.get("heavy", 0)) < 3:
 		show = "heavy"
-	(_hint.get_parent() as Control).visible = show != "" and not (_prompt.get_parent() as Control).visible
+	(_hint.get_parent() as Control).visible = show != "" and _centre.visible and not (_prompt.get_parent() as Control).visible
 	for h: Array in HINTS:
 		if h[0] == show:
 			_hint.set_action(h[1], h[2])
