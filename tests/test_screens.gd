@@ -57,7 +57,7 @@ func _test_showing_changes_nothing() -> void:
 	Game.set_process(false)    # Time off, so anything that changes was changed by the scenery.
 	site.player.active = false
 	var text := SaveCodec.to_text(Game.session, 0.0)
-	Game.fell.emit(Game.city.lots[0], {"building": 1.0, "buried": 0, "buried_pay": 0.0, "by_hand": 0})
+	site.showing._on_fell(Game.city.lots[0], {})    # Just the scenery: a real one is something to talk about.
 	Game.bought.emit("crew")
 	Game.progress_changed.emit()
 	site.look_from_above()
@@ -232,6 +232,7 @@ func _test_settings_page() -> void:
 	var b: Button = desk.get_children().filter(func(n): return n is Button and n.text.begins_with("Load"))[0]
 	b.pressed.emit()
 	check(Game.progress.money == 77.0, "one press only asks")
+	await get_tree().create_timer(SaveDesk.THINK + 0.1).timeout
 	b.pressed.emit()
 	check(Game.progress.money == 0.0, "the second does it")
 	site.queue_free()

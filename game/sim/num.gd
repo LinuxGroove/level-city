@@ -10,6 +10,7 @@ const SCIENTIFIC := "scientific"
 const NAMES := ["K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"]
 ## Up to here numbers are written out in full.
 const FULL := 100_000.0
+const MOST := 1e300
 
 ## How the player wants them. Game sets it from the settings.
 static var style := SHORT
@@ -47,7 +48,8 @@ static func clock(seconds: float) -> String:
 
 
 static func _write(v: float, up: bool) -> String:
-	v = maxf(0.0, v) if is_finite(v) else 0.0
+	# Out of range should never get here, but must never read as free if it does.
+	v = clampf(v, 0.0, MOST) if not is_nan(v) else MOST if up else 0.0
 	v = ceilf(v) if up else floorf(v)
 	if v < FULL:
 		var s := str(int(v))

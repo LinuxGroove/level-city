@@ -80,6 +80,7 @@ static func parking_near(place_in: int, point: Vector3) -> Transform3D:
 
 
 func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF    # None of it moves.
 	_ground()
 	_roads()
 	if place == 0:

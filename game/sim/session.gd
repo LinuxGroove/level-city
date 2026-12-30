@@ -167,7 +167,8 @@ func _here(lot: Lot) -> bool:
 
 
 func break_glass(lot: Lot, i: int) -> void:
-	lot.glass_gone[i] = true
+	if _here(lot):
+		lot.glass_gone[i] = true
 
 
 ## A panel of the shell went. Starts the building's fall if it was the last one
@@ -177,7 +178,13 @@ func break_panel(lot: Lot, i: int) -> void:
 		return
 	lot.walls_gone[i] = true
 	_bump_chain()
-	if not _falling.has(lot) and lot.get_plan().panels[i].support and Structure.new(lot).falls():
+	if lot.get_plan().panels[i].support:
+		_give_way(lot)
+
+
+## Starts a building's fall if there's too little left holding it up.
+func _give_way(lot: Lot) -> void:
+	if not lot.down and not _falling.has(lot) and Structure.new(lot).falls():
 		_falling[lot] = COUNTDOWN
 		warned.emit(lot, COUNTDOWN)
 
@@ -214,6 +221,7 @@ func _collapse(lot: Lot, at: float) -> void:
 
 
 func _flatten(lot: Lot, at: float) -> void:
+	_falling.erase(lot)
 	lot.down = true
 	lot.cleared_at = at
 	career.count("buildings")
@@ -247,7 +255,7 @@ func _mop_up() -> void:
 
 ## You've picked up what a card asked for.
 func take_keepsake(lot: Lot) -> void:
-	if lot.letter >= 0 and Letters.keepsake(lot.letter) != "" and progress.state_of(lot.letter) not in ["pocket", "done"]:
+	if _here(lot) and lot.letter >= 0 and Letters.keepsake(lot.letter) != "" and progress.state_of(lot.letter) not in ["pocket", "done"]:
 		progress.mark(lot.letter, "pocket")
 
 
@@ -425,6 +433,10 @@ func buy_perk(id: String, want := 1) -> bool:
 		return false
 	ease_props()
 	progress.take_start_tools()    # Also says that things have changed.
+	# What you've just learnt may be all that some building was waiting for.
+	for lot in city.lots:
+		if not lot.walls_gone.is_empty():
+			_give_way(lot)
 	return true
 
 

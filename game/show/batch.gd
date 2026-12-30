@@ -12,6 +12,8 @@ var _of := {}              ## Owner: the keys it has something in.
 
 
 func _enter_tree() -> void:
+	# Nothing in it moves between physics ticks, so there's nothing to smooth.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	at = self
 
 

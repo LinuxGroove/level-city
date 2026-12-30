@@ -32,12 +32,14 @@ func _ready() -> void:
 		add_child(plate)
 		var a := SiteTheme.label("", 16, SiteTheme.YELLOW)
 		col.add_child(a)
-		var b := SiteTheme.label("", 15, SiteTheme.TEXT, false)
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var b: Label = null
 		if i > 0:
+			b = SiteTheme.label("", 15, SiteTheme.TEXT, false)
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			col.add_child(b)
-		var bar := SiteTheme.bar(WIDTH - 24, 7)
+		var bar: ProgressBar = null
 		if i < 2:
+			bar = SiteTheme.bar(WIDTH - 24, 7)
 			col.add_child(bar)
 		match i:
 			0:
@@ -74,7 +76,7 @@ var _was_on := false
 
 func _started() -> void:
 	var on := Game.session.surge.on()
-	if on and not _was_on:
+	if on and not _was_on and is_inside_tree():    # It can start as you leave.
 		Fx.at.play("buy", get_viewport().get_camera_3d().global_position, -6.0, 1.3)
 	_was_on = on
 

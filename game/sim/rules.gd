@@ -93,6 +93,7 @@ static func tune_price(tool: Dictionary, tune_ups: int) -> float:
 	return roundf(tool.price * float(Catalog.data().tune_prices[tune_ups]))
 
 
-## To the nearest cent.
+## To the nearest cent. Past 2^53 cents a float has none to round, and trying
+## would only knock the last digit about.
 static func cents(v: float) -> float:
-	return roundf(v * 100.0) / 100.0
+	return roundf(v * 100.0) / 100.0 if absf(v) < 9e13 else v

@@ -8,6 +8,8 @@ extends PanelContainer
 ## "along" (0 to 1, towards the next mark), "mark" and "dim".
 
 const BUTTON := 108
+## Long enough that a double click is over.
+const REST := 0.4
 
 var id := ""
 var offer: Callable
@@ -20,6 +22,7 @@ var _text: Label
 var _mark: Label
 var _bar: ProgressBar
 var _gold := false
+var _resting := false
 
 
 static func make(p_id: String, p_offer: Callable, buy: Callable, p_tip := Callable()) -> BuyCard:
@@ -82,11 +85,24 @@ func refresh() -> void:
 	_bar.visible = _mark.visible
 	_bar.value = o.get("along", 0.0)
 	button.text = o.button
-	button.disabled = not o.able
+	button.disabled = not o.able or _resting
 	_title.add_theme_color_override("font_color", SiteTheme.DIM if o.get("dim", false) else SiteTheme.TEXT)
 	if o.able != _gold:
 		_gold = o.able
 		Glass.paint(button, _gold)
+
+
+## Its button does something else now. The second half of a double click on what
+## it did before mustn't set that off.
+func rest() -> void:
+	_resting = true
+	button.disabled = true
+	get_tree().create_timer(REST).timeout.connect(_rested)
+
+
+func _rested() -> void:
+	_resting = false
+	refresh()
 
 
 ## Bought: a quick warm wash over the card.

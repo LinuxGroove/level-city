@@ -13,7 +13,7 @@ static func count(s: Session, page: String) -> int:
 				n += int(p.upgrade_open(u.id) and p.upgrade_deal(u.id).able)
 		"tools":
 			for t: Dictionary in Catalog.tools():
-				n += int(p.on_sale(t.id) and p.money >= p.tool_price(t.id) or p.can_tune(t.id) and p.tune_deal(t.id).able)
+				n += int(p.on_sale(t.id) and p.money >= p.tool_price(t.id) or p.usable(t) and p.can_tune(t.id) and p.tune_deal(t.id).able)
 		"map":
 			n += int(s.permit_open() and p.money >= s.permit_price())
 		"name":

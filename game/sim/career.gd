@@ -19,12 +19,14 @@ func stat(id: String) -> float:
 
 
 func count(id: String, by := 1.0) -> void:
-	stats[id] = minf(stat(id) + by, Progress.MOST)
+	if is_finite(by) and by > 0.0:
+		stats[id] = minf(stat(id) + by, Progress.MOST)
 
 
 ## For tallies that are the most of something at once.
 func reach(id: String, to: float) -> void:
-	stats[id] = maxf(stat(id), to)
+	if is_finite(to) and to > stat(id):
+		stats[id] = minf(to, Progress.MOST)
 
 
 ## The awards earned since the last time this was asked, now yours.

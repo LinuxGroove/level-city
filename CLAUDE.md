@@ -29,6 +29,9 @@ A first person incremental game in Godot 4.7.2 (GDScript, Forward+, Jolt). It fo
 - Screens: `Rails` are the tabs at the sides, `Clipboard` the glass sheet they open. A new page is a row in `Clipboard.PAGES`, an action `page_<id>`, an `Icon` and a case in `_build`. Anything you buy is a `BuyCard` whose offer is asked for again on every refresh. Plates come from `SiteTheme.plate` (`Glass`), buttons on them from `Glass.button`. Nothing on a sheet may cover the middle of the screen.
 - Upgrades, marks, awards, perks, surges and jobs are tables in `tools/balance.py`. A new row needs no code if it gives a boost that's in `BOOSTS`. A perk comes after the one it needs. The script fails if any bot is stuck, or a later city takes longer than the one before.
 - Whatever grows for ever has to grow evenly: a city's toughness, its reputation and the Seasoned perk all go up by steps, not by shares, so nobody hits a wall.
+- A button that does something else once it's been pressed rests first (`BuyCard.rest`), and a card buys the number it said (`Clipboard._said`), never "as many as I can afford" at the click.
+- After signing or loading, the old city stays on the screen until the fade's over. Anything a `Lot` can change in the `Session` checks `_here(lot)` first.
+- Found a way to break it? It goes in `tests/test_attacks.gd` before the fix does.
 - Things in a save go by their place in a plan's list, so add new things to the end of a district's list in `balance.py`.
 - Nothing respawns. Every change to the city goes in a `Lot`, so it's in the save.
 - The game's name is in `GameConfig.TITLE` and `project.godot`, and in the snap's `snapcraft.yaml` and desktop file.

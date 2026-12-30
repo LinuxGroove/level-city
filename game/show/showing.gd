@@ -17,6 +17,7 @@ var _since := 0.0
 
 
 func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF    # It moves by the frame, if at all.
 	air = Atmosphere.new()
 	air.place = Game.progress.place
 	depot = Depot.new()

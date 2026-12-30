@@ -333,7 +333,10 @@ func survey(on: bool) -> void:
 # --- Houses coming down --------------------------------------------------------
 
 func _on_warned(lot: Lot, seconds: float) -> void:
-	var h: House = houses[houses.find_custom(func(o: House): return o.lot == lot)]
+	var i := houses.find_custom(func(o: House): return o.lot == lot)
+	if i < 0 or not houses[i].is_open:
+		return    # In another district, or too far off to be near.
+	var h := houses[i]
 	survey(false)
 	hud.countdown(seconds)
 	if Game.progress.first_time("dot_warn"):
@@ -396,7 +399,8 @@ func ending_over() -> void:
 func _all_down() -> void:
 	Game.say(DOT, DONE_LINES[-1])
 	await get_tree().create_timer(8.0, false).timeout
-	end()
+	if Game.city.standing() == 0:    # You may have signed for another by now.
+		end()
 
 
 func _on_mopped(lot: Lot) -> void:

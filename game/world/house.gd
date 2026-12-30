@@ -208,6 +208,8 @@ func health(body: Node) -> float:
 
 ## Hits it. Returns true if that broke it.
 func hit(body: Node, damage: float, from: Vector3, at: Vector3, shot := false) -> bool:
+	if not _stands(body):
+		return false
 	var key := _key(body)
 	var left: float = _hp.get(key, _full_hp(body)) - damage
 	_hp[key] = left
@@ -224,6 +226,12 @@ func hit(body: Node, damage: float, from: Vector3, at: Vector3, shot := false) -
 	else:
 		_break_panel(body.get_meta("panel"), from)
 	return true
+
+
+## Whether it's still in its place. One that broke this frame can still be found
+## by a second pellet, or a blast.
+func _stands(body: Node) -> bool:
+	return _things.get(body.get_meta("thing")) == body if body.has_meta("thing") else _panels.get(body.get_meta("panel")) == body
 
 
 func _key(body: Node) -> String:
@@ -395,7 +403,12 @@ func _on_warned(which: Lot, seconds: float) -> void:
 
 ## Straight down, now.
 func _on_fell(which: Lot, result: Dictionary) -> void:
-	if which != lot or not is_inside_tree() or not is_open:
+	if which != lot or not is_inside_tree():
+		return
+	if not is_open:    # Too far off to have an inside: it's just not there any more.
+		falling = false
+		_show_far()
+		fell.emit(self, result)
 		return
 	falling = true
 	var lean := structure.lean()

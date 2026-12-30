@@ -7,6 +7,8 @@ extends VBoxContainer
 signal loaded
 
 const SURE_FOR := 5.0
+## A second press sooner than this is a double click, not an answer.
+const THINK := 0.4
 
 var _box: TextEdit
 var _news: Label
@@ -72,11 +74,16 @@ func _copy() -> void:
 
 ## In the middle of a game the first press only asks.
 func _sure(b: Button, action: Callable) -> void:
-	if not _playing or b.has_meta("asked"):
+	if not _playing or b.get_meta("asked", false):
 		action.call()
 		return
+	if b.has_meta("asked"):
+		return
 	var was := b.text
-	b.set_meta("asked", true)
+	b.set_meta("asked", false)
+	get_tree().create_timer(THINK).timeout.connect(func():
+		if is_instance_valid(b):
+			b.set_meta("asked", true))
 	b.text = "Leave this city? Press again"
 	get_tree().create_timer(SURE_FOR).timeout.connect(func():
 		if is_instance_valid(b):

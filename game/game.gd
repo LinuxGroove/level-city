@@ -191,9 +191,17 @@ func _resume(got: Dictionary) -> void:
 
 ## Starts a new city, keeping the old one where go_back can find it.
 func start_again() -> void:
+	_keep_this_one()
+	new_game()
+
+
+## Puts the city you're about to leave aside, as it is this second and not as it
+## was at the last autosave. At the title the shelf is ahead of what's in here.
+func _keep_this_one() -> void:
+	if playing:
+		save_game()
 	if saving:
 		_shelf().keep_before()
-	new_game()
 
 
 ## Leaves for the next city. Returns the reputation it paid, or 0 if it can't.
@@ -204,8 +212,9 @@ func sign_contract() -> int:
 	return got
 
 
-## The game as a string to copy.
+## The game as a string to copy, with any time away counted up to now.
 func export_code() -> String:
+	_catch_up(_now())
 	return SaveCodec.to_code(session, _now())
 
 
@@ -215,8 +224,7 @@ func import_code(code: String) -> String:
 	var got := SaveCodec.from_code(code)
 	if got.has("error"):
 		return SaveCodec.WHY[got.error]
-	if saving:
-		_shelf().keep_before()
+	_keep_this_one()
 	_resume(got)
 	save_game()
 	return ""
@@ -228,4 +236,8 @@ func can_go_back() -> bool:
 
 ## Back to the city from before the last start again or loaded string.
 func go_back() -> bool:
-	return can_go_back() and _shelf().go_back() and load_game() == SaveStore.FINE
+	if not can_go_back():
+		return false
+	if playing:
+		save_game()    # This one's put in its place, so keep the last of it.
+	return _shelf().go_back() and load_game() == SaveStore.FINE

@@ -44,6 +44,7 @@ var _tip: TipCard
 var _tip_for := []
 var _cards: Array[BuyCard] = []
 var _stale := false
+var _count := {}           ## Card id: how many its button says you'll get.
 var _since := 0.0
 var _slide: Tween
 var _was_at_van := false
@@ -291,8 +292,9 @@ func _card(id: String, offer: Callable, buy: Callable, tip := Callable()) -> Buy
 	return c
 
 
-## `how` does the buying and says whether it did.
-func _buy(id: String, how: Callable) -> void:
+## `how` does the buying and says whether it did. `turns` is for a button that
+## does something else once you have.
+func _buy(id: String, how: Callable, turns := false) -> void:
 	if not how.call():
 		return
 	Fx.at.play("buy", site.player.global_position, -8.0)
@@ -303,6 +305,8 @@ func _buy(id: String, how: Callable) -> void:
 	for c in _cards:
 		if c.id == id:
 			c.shine()
+			if turns:
+				c.rest()
 	for c in _list.find_children("*", "Control", true, false):
 		(c as Control).queue_redraw()    # A perk lights the lines to the next.
 
@@ -315,6 +319,12 @@ func _note(text: String, ink := SiteTheme.YELLOW, size := 16) -> Label:
 	return l
 
 
+## How many a card said it would buy. Never "as many as I can afford" at the
+## moment of the click: money may have come in since you read the price.
+func _said(id: String) -> int:
+	return _count.get(id, 1)
+
+
 ## "10x" over a price, or just the price for one.
 static func _tag(count: int, price: String) -> String:
 	return price if count == 1 else "%dx\n%s" % [count, price]
@@ -324,7 +334,7 @@ func _me() -> void:
 	for u: Dictionary in Catalog.upgrades():
 		if not Game.progress.upgrade_open(u.id):
 			continue    # The crew and the depot turn up with Market Row.
-		_list.add_child(_card(u.id, _upgrade_offer.bind(u), func(): _buy(u.id, func(): return Game.progress.buy_upgrade(u.id, amount)),
+		_list.add_child(_card(u.id, _upgrade_offer.bind(u), func(): _buy(u.id, func(): return Game.progress.buy_upgrade(u.id, _said(u.id))),
 			func(): return Tips.upgrade(u.id, amount)))
 
 
@@ -341,6 +351,7 @@ func _upgrade_offer(u: Dictionary) -> Dictionary:
 		out.mark = "Level %d: %s" % [next, u.mark_text]
 		out.along = float(had % every) / every
 	var deal := p.upgrade_deal(u.id, amount)
+	_count[u.id] = deal.count
 	out.button = _tag(deal.count, Num.price(deal.price))
 	out.able = deal.able
 	return out
@@ -352,10 +363,17 @@ func _tools() -> void:
 	for t: Dictionary in Catalog.tools():
 		if int(t.district) > Game.progress.district or t.id in Catalog.NOT_YET or not Game.progress.usable(t):
 			continue
-		_list.add_child(_card(t.id, _tool_offer.bind(t, where), func(): _buy(t.id, func():
-			var p := Game.progress
-			return site.at_van() and (p.buy_tune_up(t.id, amount) if p.tools.has(t.id) else p.buy_tool(t.id))),
-			func(): return Tips.tool(t.id, amount)))
+		_list.add_child(_card(t.id, _tool_offer.bind(t, where), _buy_tool.bind(t.id), func(): return Tips.tool(t.id, amount)))
+
+
+func _buy_tool(id: String) -> void:
+	var p := Game.progress
+	if not site.at_van():
+		return
+	if p.tools.has(id):
+		_buy(id, p.buy_tune_up.bind(id, _said(id)))
+	else:
+		_buy(id, p.buy_tool.bind(id), true)
 
 
 func _tool_offer(t: Dictionary, where: Label) -> Dictionary:
@@ -373,6 +391,7 @@ func _tool_offer(t: Dictionary, where: Label) -> Dictionary:
 		out.level = "+%d" % fitted if fitted else ""
 		if p.can_tune(t.id):
 			var deal := p.tune_deal(t.id, amount)
+			_count[t.id] = deal.count
 			out.text = "Tune it up: %d%% more damage each time" % roundi((float(Catalog.data().tune) - 1.0) * 100.0)
 			out.button = _tag(deal.count, Num.price(deal.price))
 			out.able = here and deal.able
@@ -420,7 +439,7 @@ func _map() -> void:
 			if d <= Game.progress.district:
 				site.travel(d)
 			else:
-				_buy(place.id, Game.session.buy_permit)))
+				_buy(place.id, Game.session.buy_permit, true)))
 	if Game.city.standing() == 0:
 		_list.add_child(_card("ending", func(): return {"title": "The hill road", "text": "It's all down. Look back over it", "button": "Go", "able": true}, site.end))
 
@@ -448,13 +467,15 @@ func _name() -> void:
 		if c.city == 1 and c.points == 0 else "What your reputation buys is yours in every city.")
 	_list.add_child(_card("sign", _sign_offer, open.bind("sign")))
 	_list.add_child(PerkTree.make(func(k: Dictionary) -> BuyCard:
-		return _card(k.id, _perk_offer.bind(k), func(): _buy(k.id, func(): return Game.session.buy_perk(k.id, amount)), func(): return Tips.perk(k.id, amount))))
+		return _card(k.id, _perk_offer.bind(k), func(): _buy(k.id, func(): return Game.session.buy_perk(k.id, _said(k.id))), func(): return Tips.perk(k.id, amount))))
 
 
 func _sign_offer() -> Dictionary:
 	var s := Game.session
 	if s.can_sign():
 		return {"title": "Sign for " + Career.city_name(s.career.city + 1), "text": "Leaving now is worth %d reputation" % s.points_now(), "button": "Look it over", "able": true}
+	if s.career.city >= Career.CITIES_MOST:
+		return {"title": "The last city", "text": "There's nowhere further down the coast to sign for", "button": "Stay", "able": false}
 	var last := Catalog.BUILT - 1
 	return {"title": "Sign for another city", "text": "When half of %s is down" % Catalog.district(last).name, "button": "Not yet", "able": false,
 		"mark": "%.0f%% down so far" % (Game.city.district_done(last) * 100.0), "along": Game.city.district_done(last) / Session.SIGN_AT}
@@ -469,6 +490,7 @@ func _perk_offer(k: Dictionary) -> Dictionary:
 		out.dim = true
 	elif not c.perk_maxed(k.id):
 		var deal := c.perk_deal(k.id, amount)
+		_count[k.id] = deal.count
 		out.button = _tag(deal.count, "%s rep" % Num.count(deal.price))
 		out.able = deal.able
 	return out

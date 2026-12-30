@@ -15,9 +15,9 @@ static func of(price_at: Callable, owned: int, levels: int, want: int, purse: fl
 	var left := levels - owned
 	var count := 0
 	var total := 0.0
-	while count < (left if want <= MOST else mini(want, left)):
+	while count < (left if want == MOST else mini(want, left)):
 		var next: float = price_at.call(owned + count)
-		if want <= MOST and count > 0 and total + next > purse:
+		if want == MOST and count > 0 and total + next > purse:
 			break
 		total += next
 		count += 1
