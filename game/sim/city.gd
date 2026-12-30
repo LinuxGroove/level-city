@@ -29,6 +29,7 @@ func _init(number := 1) -> void:
 				if k > 0:
 					lot.counts[t.id] = k
 			lots.append(lot)
+	Letters.share_out(lots, SEED + number - 1)
 
 
 func in_district(d: int) -> Array[Lot]:

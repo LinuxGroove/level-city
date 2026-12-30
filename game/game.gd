@@ -17,6 +17,10 @@ signal job_offered(job: Dictionary)
 signal job_over(job: Dictionary, won: bool)
 signal awarded(award: Dictionary)
 signal said(who: String, text: String)
+## The crew finished off a building in a district you've moved on from.
+signal mopped(lot: Lot)
+## There's more in `sorted` to tell you about.
+signal rubble_sorted
 
 const AUTOSAVE := 20.0
 ## A gap between frames longer than this was time away, not a slow frame.
@@ -36,6 +40,8 @@ var playing := false
 var _since_save := 0.0
 var _seen := 0.0           ## Unix time up to which everything's been counted.
 var _couldnt := false
+## What the crew made from the rubble while you were away, till it's been told.
+var sorted := 0.0
 
 
 func _ready() -> void:
@@ -58,6 +64,10 @@ func _use(s: Session, seen: float) -> void:
 	s.chain_changed.connect(chain_changed.emit)
 	s.warned.connect(warned.emit)
 	s.fell.connect(_on_fell)
+	s.mopped.connect(mopped.emit)
+	s.rubble_sorted.connect(_on_rubble_sorted)
+	s.answered.connect(_on_answered)
+	sorted = 0.0
 	s.progress.changed.connect(progress_changed.emit)
 	s.surge.changed.connect(surge_changed.emit)
 	s.surge.job_offered.connect(job_offered.emit)
@@ -88,6 +98,16 @@ func _apply_guns() -> void:
 func _on_fell(lot: Lot, result: Dictionary) -> void:
 	fell.emit(lot, result)
 	save_game()
+
+
+func _on_rubble_sorted(amount: float) -> void:
+	sorted += amount
+	rubble_sorted.emit()
+
+
+func _on_answered(k: int, paid: float, found: bool) -> void:
+	var keep := Letters.keepsake(k)
+	say(Letters.ALL[k][1], ("The crew found %s in the rubble. " % (keep.left(1).to_lower() + keep.substr(1)) if found else "") + "%s  +%s" % [Letters.ALL[k][3], Num.money(paid)])
 
 
 static func _now() -> float:

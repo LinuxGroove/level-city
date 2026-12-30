@@ -6,7 +6,7 @@ extends RefCounted
 ## To change the format: raise VERSION, add a step to _migrate, and leave the
 ## older steps alone.
 
-const VERSION := 3
+const VERSION := 4
 const GAME := "level-best"
 const CODE := "LEVELBEST"
 ## More than any real save, so a hostile string can't fill the memory.
@@ -49,6 +49,8 @@ static func _migrate(d: Dictionary, from: int) -> Dictionary:
 		d["clock"] = dictionary(d, "progress").get("played", 0.0)
 	if from < 3:
 		_to_three(d)
+	# Version 4 added the residents' cards and the crew's rubble, both empty to
+	# begin with: reading a save fills in what's missing.
 	return d
 
 
@@ -67,7 +69,12 @@ static func _to_three(d: Dictionary) -> void:
 		var row := Catalog.thing(str(id))
 		if not row.is_empty():
 			stats["buildings" if row.building else "things"] += number(broken, id, 0.0, 0.0, 1e9)
-	d["career"] = {"stats": stats}
+	# The first builds with all six districts were version 1 too. They counted
+	# cities from 0, and sold four things for reputation: that comes back.
+	var points := number(p, "reputation", 0.0, 0.0, 1e6)
+	for id: Variant in dictionary(p, "perks"):
+		points += {"gloves": 3, "chain": 4, "crew": 5, "tune": 6}.get(id, 0)
+	d["career"] = {"stats": stats, "city": number(d, "number", 0.0, 0.0, 1e6) + 1.0, "points": points}
 
 
 ## The save as one line to copy: a mark, a checksum and the packed text. The

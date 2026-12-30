@@ -6,6 +6,10 @@ signal changed
 
 ## More than the last of a thousand cities pays, and nowhere near overflowing.
 const MOST := 1e75
+## The share of what you make that's left lying about as rubble, and how many
+## crew it takes to sort all of it in Session.AWAY_MOST.
+const RUBBLE := 0.1
+const ALL_HANDS := 8.0
 
 ## What you brought with you from other cities.
 var career := Career.new()
@@ -20,6 +24,9 @@ var district := 0          ## The furthest one you have the permit for.
 var place := 0             ## The one you're working in.
 var broken := {}           ## Thing id: how many you've broken by hand.
 var best_chain := 1.0
+var letters := {}          ## Letters.ALL index as text: "read", "pocket" or "done".
+var rubble := 0.0          ## What the crew could sort while you're away.
+var mopping := 0.0         ## Seconds into the crew's next old building.
 var notes := {}            ## Hints and lines already shown.
 var guns := true           ## Whether guns are in the game: see allow_guns.
 var _boosts := {}
@@ -142,7 +149,9 @@ func imagine() -> Progress:
 
 
 func pay(value: float, chain := 1.0, clean := false, shot := false) -> float:
-	return receive(worth(value, chain, clean, shot))
+	var got := receive(worth(value, chain, clean, shot))
+	rubble = minf(Rules.cents(rubble + got * RUBBLE), MOST)
+	return got
 
 
 ## Takes money as it is, with nothing added.
@@ -231,8 +240,8 @@ func allow_guns(on: bool) -> void:
 	changed.emit()
 
 
-func buy_permit(d: int) -> bool:
-	if d != district + 1 or not _spend(permit_price(d)):
+func buy_permit(d: int, price := permit_price(d)) -> bool:
+	if d != district + 1 or not _spend(price):
 		return false
 	district = d
 	changed.emit()
@@ -283,6 +292,9 @@ func start_city() -> void:
 	place = 0
 	broken = {}
 	best_chain = 1.0
+	letters = {}
+	rubble = 0.0
+	mopping = 0.0
 	take_start_tools()
 
 
@@ -299,6 +311,27 @@ func rack() -> Array[String]:
 		if tools.has(t.id) and usable(t):
 			out.append(t.id)
 	return out
+
+
+## A letter's reached a new state.
+func mark(k: int, state: String) -> void:
+	letters[str(k)] = state
+	changed.emit()
+
+
+func state_of(k: int) -> String:
+	return letters.get(str(k), "")
+
+
+func sent() -> int:
+	return letters.keys().filter(func(k: String): return letters[k] == "done" and Letters.keepsake(int(k)) != "").size()
+
+
+## What the crew make of the rubble in this share of the longest time away.
+func sort_rubble(share: float) -> float:
+	var got := Rules.cents(rubble * clampf(share, 0.0, 1.0) * minf(1.0, crew() / ALL_HANDS))
+	rubble = maxf(0.0, Rules.cents(rubble - got))
+	return receive(got)
 
 
 func count_broken(id: String) -> void:
@@ -320,7 +353,8 @@ func first_time(id: String) -> bool:
 
 func to_dict() -> Dictionary:
 	return {"money": money, "earned": earned, "played": played, "levels": levels, "tools": tools, "held": held,
-		"district": district, "place": place, "broken": broken, "best_chain": best_chain, "notes": notes}
+		"district": district, "place": place, "broken": broken, "best_chain": best_chain, "notes": notes,
+		"letters": letters, "rubble": rubble, "mopping": mopping}
 
 
 ## Takes only what makes sense: known things, and numbers in their range.
@@ -352,6 +386,13 @@ func from_dict(d: Dictionary) -> void:
 	had = SaveCodec.dictionary(d, "notes")
 	for id: String in had:
 		notes[id] = true if had[id] is bool else int(SaveCodec.number(had, id, 0, 0, 1e9))
+	letters = {}
+	had = SaveCodec.dictionary(d, "letters")
+	for k in Letters.ALL.size():
+		if had.get(str(k)) in ["read", "pocket", "done"]:
+			letters[str(k)] = had[str(k)]
+	rubble = Rules.cents(SaveCodec.number(d, "rubble", 0.0, 0.0, MOST))
+	mopping = SaveCodec.number(d, "mopping", 0.0, 0.0, Session.MOP_UP)
 	district = int(SaveCodec.number(d, "district", 0, 0, Catalog.BUILT - 1))
 	place = int(SaveCodec.number(d, "place", 0, 0, district))
 	changed.emit()

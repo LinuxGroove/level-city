@@ -12,6 +12,7 @@ signal closed
 const PAGES: Array[Dictionary] = [
 	{"id": "me", "name": "Upgrades", "side": "left", "tip": "Make yourself better at it"},
 	{"id": "tools", "name": "Tools", "side": "left", "tip": "New tools, and tune-ups for the ones you have"},
+	{"id": "notes", "name": "Notes", "side": "left", "tip": "Cards the residents left, and what they wanted"},
 	{"id": "map", "name": "Map", "side": "left", "tip": "The lots, the districts and their permits"},
 	{"id": "name", "name": "Reputation", "side": "right", "tip": "Sign for another city, and what your name gets you"},
 	{"id": "awards", "name": "Awards", "side": "right", "tip": "What you've done, and what it's worth for good"},
@@ -266,6 +267,8 @@ func _build() -> void:
 			_me()
 		"tools":
 			_tools()
+		"notes":
+			_notes()
 		"map":
 			_map()
 		"name":
@@ -376,6 +379,33 @@ func _tool_offer(t: Dictionary, where: Label) -> Dictionary:
 	return out
 
 
+## The cards you've found, what's come back, and how many there are.
+func _notes() -> void:
+	var p := Game.progress
+	_note("%d of %d cards found.  %d of %d keepsakes sent up the hill." % [p.letters.size(), Letters.ALL.size(), p.sent(), Letters.keepsakes()])
+	if p.letters.is_empty():
+		_note("People left cards on some of the things. Look out for them.", SiteTheme.DIM.lightened(0.2))
+	for k in Letters.ALL.size():
+		var state := p.state_of(k)
+		if state == "":
+			continue
+		var l: Array = Letters.ALL[k]
+		var plate := PanelContainer.new()
+		plate.focus_mode = Control.FOCUS_ALL    # So a controller can scroll the list.
+		plate.add_theme_stylebox_override("panel", Glass.pane(12, 0.05 if state == "done" else 0.13))
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 2)
+		plate.add_child(col)
+		col.add_child(SiteTheme.label(l[1], 17))
+		var then: String = l[3] if state == "done" else "%s: take it to the van" % Letters.keepsake(k) if state == "pocket" else Catalog.thing(l[0]).name
+		for line: Array in [[l[2], SiteTheme.TEXT], [then, SiteTheme.YELLOW if state == "done" else SiteTheme.DIM.lightened(0.2)]]:
+			var t := SiteTheme.label(line[0], 15, line[1], false)
+			t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			t.custom_minimum_size.x = INSIDE - 40
+			col.add_child(t)
+		_list.add_child(plate)
+
+
 func _map() -> void:
 	var m := LotMap.new()
 	m.site = site
@@ -391,6 +421,8 @@ func _map() -> void:
 				site.travel(d)
 			else:
 				_buy(place.id, Game.session.buy_permit)))
+	if Game.city.standing() == 0:
+		_list.add_child(_card("ending", func(): return {"title": "The hill road", "text": "It's all down. Look back over it", "button": "Go", "able": true}, site.end))
 
 
 func _place_offer(d: int) -> Dictionary:
@@ -403,8 +435,9 @@ func _place_offer(d: int) -> Dictionary:
 		return out
 	var ready := d == p.district + 1 and Game.session.permit_open()
 	out.text = "The next district" if ready else "Bring %d%% of %s down first" % [roundi(float(p.boosts().clearance) * 100.0), Catalog.district(d - 1).name]
-	out.button = Num.price(p.permit_price(d))
-	out.able = ready and p.money >= p.permit_price(d)
+	var price := Game.session.permit_price() if ready else p.permit_price(d)
+	out.button = Num.price(price) if price > 0.0 else "Free"
+	out.able = ready and p.money >= price
 	out.dim = not ready
 	return out
 

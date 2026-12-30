@@ -6,6 +6,9 @@
 # Builds and packaging
 /build/
 *.snap
+/parts/
+/stage/
+/prime/
 
 __pycache__/
 /.claude/

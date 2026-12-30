@@ -20,8 +20,8 @@ func _draw() -> void:
 	draw_rect(Rect2(off, span * k), Color("384a34"))
 	var long: float = Street.PLACES[place].east + 72.0
 	for s in Street.streets(place):
-		draw_rect(Rect2(at.call(Vector3(-72, 0, s * Street.APART - 2)), Vector2(long, 4) * k), Color("596070"))
-	draw_rect(Rect2(at.call(Vector3(-68, 0, 0)), Vector2(4, (Street.streets(place) - 1) * Street.APART) * k), Color("596070"))
+		draw_rect(Rect2(at.call(Vector3(-72, 0, s * Street.apart(place) - 2)), Vector2(long, 4) * k), Color("596070"))
+	draw_rect(Rect2(at.call(Vector3(-68, 0, 0)), Vector2(4, (Street.streets(place) - 1) * Street.apart(place)) * k), Color("596070"))
 	for lot in Game.city.in_district(place):
 		var c: Vector2 = at.call(Street.lot_xform(place, lot.number).origin)
 		var half := lot.get_plan().half

@@ -5,7 +5,7 @@ A first person incremental game in Godot 4.7.2 (GDScript, Forward+, Jolt). It fo
 ## Layout
 
 - `data/`: written by `tools/export_data.py` from `tools/balance.py`. Never edit the JSON by hand. Change the numbers in `balance.py`, run it (its bot has to finish the city), then export.
-- `game/sim/`: the whole game as plain objects with no nodes: `Catalog`, `Rules` (the one damage and payout formula), `Progress` (you), `City`, `Lot`, `HousePlan` and `ShopPlan` (where everything in a building goes) and `Structure` (what holds it up). Anything that decides something belongs here.
+- `game/sim/`: the whole game as plain objects with no nodes: `Catalog`, `Rules` (the one damage and payout formula), `Progress` (you), `City`, `Lot`, `HousePlan` and `ShopPlan` (where everything in a building goes) and `Structure` (what holds it up). The buildings past Market Row extend `BigPlan` (`WalkUpPlan`, `FactoryPlan`, `ChimneyPlan`, `OfficePlan`, `TowerPlan`). `Letters` is the residents' cards. Anything that decides something belongs here.
 - `game/sim/session.gd`: one game in progress, and the only thing that moves it on. `tick(seconds)` for time played, `away(seconds)` for time that passed without you, `break_thing`/`break_panel` for what you did. It answers in signals.
 - `game/sim/career.gd`: what you take from city to city: reputation, perks, awards and tallies. `Session.sign_contract()` is the prestige: it swaps the city and calls `Progress.start_city()`.
 - `game/sim/boosts.gd`: the one place where marks on upgrades, awards, perks and a surge are added up. Ask `Progress` (`worth`, `damage_to`, `swings_per_second`, `pace`, `boosts()`), never the upgrade levels, so nothing is left out.
@@ -16,7 +16,8 @@ A first person incremental game in Godot 4.7.2 (GDScript, Forward+, Jolt). It fo
 - `game/game.gd`: the autoload `Game` joins the `Session` to the engine: real time in, autosaves out, signals passed on.
 - `game/world/`: shows the sim. `Site` runs a district (`Progress.place`), `Street` builds the place, `House` turns a `Lot` into nodes while you're near and one merged mesh when you're not, `Debris` is a fixed pool of bodies, `Thrown` is a thing in the air, `Mats` holds every material by the name the models use.
 - `game/show/`: scenery that follows the game: `Look` works out what there should be from the `Session`, `Showing` listens to `Game` and passes it on, and `Atmosphere` (lights, air, bloom), `Depot`, `Crew`, `HillTown` and `Birds` draw it. `Batch` draws anything there are many of, and `OrbitCamera` is the view from above (title, and `Overlook` from the Map page).
-- `game/player/`, `game/ui/`: you, and the screens.
+- `game/player/`, `game/ui/`: you, and the screens. `Hands` holds what's swung, aimed or leaned on, `Machine` is the excavator and wrecking ball from the cab, and `Charges` what's stuck on and set off.
+- `game/people/`: a person, and Dot, who stands by the van. The crew are in `game/show/`.
 - `addons/linuxgroove/`: the shared add-on. Don't change it here alone: a fix goes to the other games too.
 
 ## Rules of the house
@@ -24,12 +25,13 @@ A first person incremental game in Godot 4.7.2 (GDScript, Forward+, Jolt). It fo
 - `game/sim/` uses no nodes, settings or clock of its own. Screens and `game/world/` ask the `Session` to change things and listen to `Game`'s signals, never to `Game.progress` or `Game.session` directly: a load replaces both.
 - `game/show/` only reads. A new thing to see gets a number in `Look`, never a place in the save.
 - Repeated things go through `Batch.put` or `Street.many`, never one node each. Run `tools/measure.tscn` before and after.
-- To change what's saved, raise `SaveCodec.VERSION`, add a step to `_migrate` and a test with an old save. Loading must cope with any text at all.
+- To change what's saved, raise `SaveCodec.VERSION`, add a step to `_migrate` and a test with an old save. A field that starts empty needs no step. Loading must cope with any text at all.
 - Screens: `Rails` are the tabs at the sides, `Clipboard` the glass sheet they open. A new page is a row in `Clipboard.PAGES`, an action `page_<id>`, an `Icon` and a case in `_build`. Anything you buy is a `BuyCard` whose offer is asked for again on every refresh. Plates come from `SiteTheme.plate` (`Glass`), buttons on them from `Glass.button`. Nothing on a sheet may cover the middle of the screen.
 - Upgrades, marks, awards, perks, surges and jobs are tables in `tools/balance.py`. A new row needs no code if it gives a boost that's in `BOOSTS`. A perk comes after the one it needs. The script fails if any bot is stuck, or a later city takes longer than the one before.
 - Whatever grows for ever has to grow evenly: a city's toughness, its reputation and the Seasoned perk all go up by steps, not by shares, so nobody hits a wall.
+- Things in a save go by their place in a plan's list, so add new things to the end of a district's list in `balance.py`.
 - Nothing respawns. Every change to the city goes in a `Lot`, so it's in the save.
-- The game's name is in `GameConfig.TITLE` and `project.godot` only.
+- The game's name is in `GameConfig.TITLE` and `project.godot`, and in the snap's `snapcraft.yaml` and desktop file.
 - Comfort settings (bob, shake) stay off by default.
 - `SERVER_KEY` stays `defaultkey`.
 - Playable with no server and no network.
@@ -39,14 +41,15 @@ A first person incremental game in Godot 4.7.2 (GDScript, Forward+, Jolt). It fo
 ```sh
 godot --headless --path . --import
 godot --headless --path . tools/check_scripts.tscn
-godot --headless --path . --fixed-fps 60 tests/run_tests.tscn             # all, about 20 seconds
+godot --headless --path . --fixed-fps 60 tests/run_tests.tscn             # all, about 90 seconds
 godot --headless --path . --fixed-fps 60 tests/run_tests.tscn -- --only=_test_rules
+godot --headless --path . --fixed-fps 60 tests/run_tests.tscn -- --suite=saves   # one file, so they can run side by side
 python3 tools/balance.py                                                  # pacing of the whole city
 godot --path . tools/measure.tscn -- --place=1                            # draw calls and triangles, early and late
 godot --path . --fixed-fps 60 tools/shots.tscn -- --out=/some/folder      # pictures of set moments
 ```
 
-Set `DO_NOT_TRACK=1` while developing. `-- --play --money=5000` starts straight in Maple Court without saving; add `--place=1` for Market Row.
+Set `DO_NOT_TRACK=1` while developing. `-- --play --money=5000` starts straight in Maple Court without saving; add `--place=1` for Market Row, up to `--place=5` for The Spires.
 
 ## Assets
 
@@ -58,7 +61,7 @@ python tools/vendor_assets.py --quaternius ../quaternius-assets --kenney ../kenn
 python tools/blender/things.py --quaternius ../quaternius-assets --kenney ../kenney-assets [names]
 python tools/blender/tools.py --quaternius ../quaternius-assets --kenney ../kenney-assets
 python tools/people.py ../quaternius-assets
-python tools/gunshots.py                       # the gun sounds
+python tools/gunshots.py                       # the guns, power tools, charges and machines, as sounds
 python tools/font/make_font.py                 # the typefaces: pip install fonttools shapely
 godot --headless --path . --script res://tools/make_anims.gd -- <full path to quaternius-assets>
 ```
@@ -66,3 +69,9 @@ godot --headless --path . --script res://tools/make_anims.gd -- <full path to qu
 The typefaces hold only the letters, digits and marks the game uses; anything else falls back to Godot's own. Add a mark to `MARKS` in `make_font.py`.
 
 A model's materials are picked by name in `Mats`, so a new model needs its material names there.
+
+## The snap
+
+`snap/` is laid out as in the other LinuxGroove games: `snapcraft.yaml` exports the game with the presets in `export_presets.cfg`, `snap/local/level-best` starts it with saves in the snap's common folder, and `snap/gui/` has the desktop file and a copy of `icon.svg`. After changing the icon, copy it there and run `godot --headless --path . -s tools/svg_to_png.gd -- icon.svg icon.png 512`.
+
+`.github/workflows/snap.yml` builds it on pull requests and on pushes to `main`. It publishes only once the snap name is registered, the `STORE_LOGIN` secret is set and the `PUBLISH_SNAP` variable is `true`: pushes to `main` to `edge`, releases to `candidate`. The version comes from `tools/version.sh` (`vYYYY.WW.MINOR` tags); nobody edits it by hand.

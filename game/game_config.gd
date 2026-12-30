@@ -63,10 +63,10 @@ const ACTIONS := {
 	"tool_next": ["mouse:wheel_down", "joy:rb"],
 	"tool_back": ["mouse:wheel_up", "joy:lb"],
 	"tool_1": ["key:1"], "tool_2": ["key:2"], "tool_3": ["key:3"], "tool_4": ["key:4"], "tool_5": ["key:5"],
-	"tool_6": ["key:6"], "tool_7": ["key:7"],
+	"tool_6": ["key:6"], "tool_7": ["key:7"], "tool_8": ["key:8"], "tool_9": ["key:9"],
 	"clipboard": ["key:Tab", "joy:back"],
 	# A page of the clipboard each: see Clipboard.PAGES.
-	"page_me": ["key:U"], "page_tools": ["key:T"], "page_map": ["key:M"],
+	"page_me": ["key:U"], "page_tools": ["key:T"], "page_notes": ["key:N"], "page_map": ["key:M"],
 	"page_name": ["key:P"], "page_awards": ["key:K"], "page_settings": ["key:O"],
 	"buy_amount": ["key:B", "joy:x"],
 	"pause": ["key:Escape", "joy:start"],

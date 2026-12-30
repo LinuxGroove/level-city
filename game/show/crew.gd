@@ -72,6 +72,7 @@ func _hire(i: int, at_once: bool) -> void:
 	b.collision_layer = Layers.PROTECTED
 	b.collision_mask = 0
 	b.set_meta("protected", "One of yours")
+	b.set_meta("person", "Crew")    # Never shot at.
 	Kit.box_shape(b, Vector3(0.5, 1.8, 0.5), Vector3(0, 0.9, 0))
 	body.add_child(b)
 	_people.append({"body": body, "player": player, "job": job, "gone": 0.0, "way": 1.0})

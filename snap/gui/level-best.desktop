@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Level Best
+Comment=A whole empty city has to come down. Start with your bare hands.
+Exec=level-best
+Icon=${SNAP}/meta/gui/level-best.svg
+Categories=Game;ActionGame;Simulation;
+Keywords=demolition;destruction;incremental;city;wrecking;
+StartupWMClass=Level Best

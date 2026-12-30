@@ -24,7 +24,7 @@ def load(path, scale=1.0):
     bm = bmesh.new()
     mats = []
     for o in list(bpy.data.objects):
-        if o.type == "MESH" and not o.name.startswith("Icosphere") and "col" not in o.name.lower():
+        if o.type == "MESH" and not o.name.startswith("Icosphere") and "colonly" not in o.name:
             me = o.data
             index = []
             for m in me.materials:
@@ -44,6 +44,19 @@ def load(path, scale=1.0):
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
     return bm, mats
+
+
+def thinned(bm, share):
+    """`bm` with about `share` of its faces, for models drawn finer than a street needs."""
+    me = bpy.data.meshes.new("thin")
+    bm.to_mesh(me)
+    o = bpy.data.objects.new("thin", me)
+    bpy.context.scene.collection.objects.link(o)
+    o.modifiers.new("d", "DECIMATE").ratio = share
+    out = bmesh.new()
+    out.from_object(o, bpy.context.evaluated_depsgraph_get())
+    bpy.data.objects.remove(o)
+    return out
 
 
 def box(lo, hi):

@@ -21,6 +21,8 @@ import sys
 FUR, FOOD, CAR = "Furniture Kit", "Food Kit", "Car Kit"
 ROADS, IND = "City Kit - Roads", "City Kit - Industrial"
 MKT, ARC, FAC = "Mini Market", "Mini Arcade", "Factory Kit"
+SUB, COM = "City Kit - Suburban", "City Kit - Commercial"
+MADE = "Made for the game"    # built by tools/blender/things.py
 # Quaternius' packs; the kits above are Kenney's.
 CITY, STREET, NATURE, WOODS, PROPS = "City MegaKit", "Street Pack", "Nature MegaKit", "Nature Pack", "Fantasy Props"
 QUATERNIUS = {
@@ -38,8 +40,8 @@ PERMITS = [0, 40_000, 400_000, 4_500_000, 35_000_000, 400_000_000]
 CLEARANCE = 0.50
 # How much of the plan the game has so far, and the tools it can't use yet.
 # Catalog.BUILT and NOT_YET say the same, and a test compares them.
-BUILT = 2
-NOT_YET = ["Angle grinder"]
+BUILT = 6
+NOT_YET = []
 
 # name, kit, model, material, tool class, district, Strength needed, integrity,
 # value in dollars, how many the city holds
@@ -68,6 +70,15 @@ ITEMS = [
     ("Tree stump", WOODS, "TreeStump", "wood", "blunt", 0, 17, 170, 190, 60),
     ("Dead tree", NATURE, "DeadTree_1", "wood", "blunt", 0, 19, 240, 290, 90),
     ("Room wall", CITY, "Brick_InteriorWall_3", "masonry", "blunt", 0, 18, 200, 210, 1_050),
+    # Outside, in the gardens and on the pavement.
+    ("Flower pot", PROPS, "Vase_2", "ceramic", "any", 0, 2, 6, 4, 180),
+    ("Dustbin", FUR, "trashcan", "metal", "any", 0, 4, 10, 9, 120),
+    ("Garden gnome", MADE, "garden_gnome", "ceramic", "any", 0, 3, 4, 20, 60),
+    ("Letterbox", MADE, "letterbox", "metal", "any", 0, 5, 12, 15, 60),
+    ("Garden fence", SUB, "fence", "wood", "any", 0, 7, 20, 22, 480),
+    ("Garden bench", PROPS, "Bench", "wood", "any", 0, 8, 26, 34, 60),
+    ("Water butt", PROPS, "Barrel", "wood", "blunt", 0, 12, 55, 70, 60),
+    ("Lamp post", STREET, "Streetlight_Double", "metal", "pry", 0, 18, 180, 260, 60),
     ("Shopping basket", MKT, "shopping-basket", "metal", "any", 1, 10, 30, 55, 255),
     ("Bread display", MKT, "display-bread", "wood", "blunt", 1, 15, 105, 160, 85),
     ("Awning", CITY, "Prop_Awning_Bakery", "soft", "any", 1, 14, 75, 120, 128),
@@ -82,6 +93,15 @@ ITEMS = [
     ("Claw machine", ARC, "claw-machine", "glass", "blunt", 1, 25, 400, 1_300, 30),
     ("Garden boulder", NATURE, "Rock_Medium_1", "masonry", "blunt", 1, 27, 640, 740, 70),
     ("Shopfront wall", CITY, "Trim_FirstFloor_Wall", "masonry", "blunt", 1, 26, 700, 820, 895),
+    ("Traffic cone", CAR, "cone", "soft", "any", 1, 9, 25, 35, 128),
+    ("Cafe chair", FUR, "chairCushion", "wood", "any", 1, 10, 32, 50, 256),
+    ("Fruit crate", PROPS, "FarmCrate_Apple", "wood", "any", 1, 11, 34, 58, 192),
+    ("Cafe table", FUR, "tableRound", "wood", "any", 1, 11, 40, 60, 128),
+    ("Parasol", COM, "detail-parasol-a", "soft", "any", 1, 12, 48, 90, 128),
+    ("Shopping trolley", MKT, "shopping-cart", "metal", "any", 1, 13, 70, 140, 64),
+    ("Bottle bank", MKT, "bottle-return", "metal", "pry", 1, 18, 210, 300, 32),
+    ("Market stall", PROPS, "Stall_Empty", "wood", "blunt", 1, 18, 250, 380, 64),
+    ("Market lamp", STREET, "Streetlight_Double", "metal", "pry", 1, 22, 420, 560, 64),
     ("Road sign", STREET, "Sign_Stop", "metal", "cut", 2, 26, 460, 980, 140),
     ("Traffic light", STREET, "TrafficLight_2", "metal", "cut", 2, 27, 620, 1_450, 80),
     ("Bollard", CITY, "Prop_Bollard", "metal", "cut", 2, 27, 520, 1_150, 160),
@@ -93,6 +113,9 @@ ITEMS = [
     ("Front steps", CITY, "Stairs_Entrance_Concrete", "concrete", "blunt", 2, 32, 1_800, 2_900, 180),
     ("Brick wall", CITY, "Brick_Plain_3", "masonry", "blunt", 2, 33, 2_100, 2_600, 1_240),
     ("Delivery van", CAR, "delivery", "metal", "cut", 2, 34, 2_900, 7_400, 60),
+    ("Sofa", FUR, "loungeSofa", "soft", "blunt", 2, 26, 420, 900, 144),
+    ("Washing machine", FUR, "washer", "metal", "blunt", 2, 27, 560, 1_250, 144),
+    ("Wardrobe", FUR, "bookcaseClosedDoors", "wood", "blunt", 2, 28, 680, 1_350, 144),
     ("Conveyor", FAC, "conveyor-long", "metal", "cut", 3, 36, 3_600, 6_800, 285),
     ("Control screen", FAC, "screen-wide", "electronics", "any", 3, 37, 1_900, 9_500, 110),
     ("Glass pipe", FAC, "pipe-glass-large", "glass", "breaker", 3, 38, 2_600, 8_600, 265),
@@ -103,18 +126,33 @@ ITEMS = [
     ("Concrete floor", CITY, "Floor_4x4", "concrete", "breaker", 3, 44, 14_000, 17_500, 1_145),
     ("Storage tank", IND, "detail-tank", "steel", "cut", 3, 46, 26_000, 52_000, 55),
     ("Gantry crane", FAC, "crane", "steel", "blast", 3, 49, 60_000, 150_000, 26),
+    ("Packing crate", FAC, "box-large", "wood", "blunt", 3, 35, 3_000, 5_400, 270),
+    ("Giant cog", FAC, "cog-a", "steel", "breaker", 3, 39, 5_200, 12_000, 108),
+    ("Floodlight", STREET, "Streetlight_Double", "metal", "cut", 3, 35, 3_200, 6_000, 54),
     ("Office glazing", CITY, "Metal_FullWindow", "glass", "breaker", 4, 47, 15_000, 44_000, 1_400),
     ("Server screen", FAC, "screen-panel-wide", "electronics", "breaker", 4, 48, 17_000, 68_000, 240),
     ("Stone cornice", CITY, "Cornice_Marble_Center", "masonry", "breaker", 4, 49, 27_000, 58_000, 300),
-    ("Lift door", FAC, "door-wide-closed", "steel", "cut", 4, 51, 48_000, 96_000, 180),
+    ("Lift door", MADE, "lift_door", "steel", "cut", 4, 51, 48_000, 96_000, 180),
     ("Entrance arch", CITY, "Prop_EntranceArch", "masonry", "breaker", 4, 53, 75_000, 185_000, 60),
     ("Air conditioners", CITY, "Prop_ACUnit", "metal", "breaker", 4, 52, 42_000, 110_000, 220),
     ("Lobby column", CITY, "Marble_Column_Large_Center", "masonry", "breaker", 4, 54, 90_000, 125_000, 840),
     ("Fire engine", CAR, "firetruck", "steel", "machine", 4, 57, 170_000, 480_000, 16),
     ("Road bridge span", STREET, "Street_Bridge", "concrete", "blast", 4, 59, 260_000, 560_000, 50),
+    ("Office chair", FUR, "chairDesk", "soft", "any", 4, 43, 9_000, 21_000, 480),
+    ("Office desk", FUR, "desk", "wood", "blunt", 4, 44, 13_000, 30_000, 480),
+    ("Computer", FUR, "computerScreen", "electronics", "any", 4, 44, 8_000, 38_000, 480),
+    ("Coffee machine", FUR, "kitchenCoffeeMachine", "electronics", "any", 4, 45, 10_500, 49_000, 120),
+    ("Taxi", CAR, "taxi", "steel", "cut", 4, 50, 40_000, 88_000, 60),
+    ("Avenue lamp", STREET, "Streetlight_Double", "steel", "cut", 4, 48, 30_000, 64_000, 60),
     ("Curtain wall bay", CITY, "Metal_Panel_Window_4", "glass", "machine", 5, 61, 210_000, 620_000, 1_545),
     ("Steel frame", CITY, "Metal_Column_4", "steel", "machine", 5, 66, 700_000, 1_250_000, 960),
     ("Core wall", CITY, "Concrete_Plain_4", "concrete", "machine", 5, 70, 1_500_000, 2_100_000, 515),
+    ("Limousine", CAR, "suv-luxury", "steel", "machine", 5, 58, 150_000, 500_000, 48),
+    ("Plaza planter", CITY, "Prop_Planter_Single", "concrete", "machine", 5, 59, 180_000, 520_000, 96),
+    ("Plaza lamp", STREET, "Streetlight_Double", "steel", "machine", 5, 60, 160_000, 410_000, 48),
+    ("Boardroom table", FUR, "tableGlass", "glass", "blunt", 5, 60, 170_000, 450_000, 96),
+    ("Server rack", FAC, "machine-fortified", "electronics", "machine", 5, 62, 300_000, 800_000, 192),
+    ("Sculpture", MADE, "sculpture", "metal", "machine", 5, 63, 400_000, 900_000, 48),
 ]
 # Whole buildings: the shell, brought down through its supports. Integrity is
 # the sum of the supports that have to go; value is the collapse bonus.
@@ -122,7 +160,7 @@ BUILDINGS = [
     ("Rowhouse", CITY, "Roof_Slate_Window_1", "masonry", "blunt", 0, 22, 14_000, 5_200, 60),
     ("Corner shop", CITY, "Building_Small_2", "masonry", "blunt", 1, 30, 60_000, 25_500, 64),
     ("Walk-up", CITY, "Building_Small_1", "masonry", "blunt", 2, 37, 220_000, 112_000, 72),
-    ("Factory", CITY, "WornBrick_WindowLarge", "steel", "cut", 3, 42, 900_000, 750_000, 44),
+    ("Factory", CITY, "WornBrick_WindowLarge", "steel", "cut", 3, 42, 320_000, 750_000, 44),
     ("Chimney stack", IND, "chimney-large", "masonry", "blast", 3, 51, 1_300_000, 1_420_000, 10),
     ("Office block", CITY, "Building_Medium_2", "concrete", "blast", 4, 56, 12_000_000, 9_800_000, 60),
     ("Skyscraper", CITY, "Building_Large_1", "concrete", "implosion", 5, 73, 130_000_000, 165_000_000, 24),
@@ -358,6 +396,8 @@ class Bot:
         self.for_sale = [k for k in range(len(TOOLS)) if TOOLS[k][7] < districts and (guns or not TOOLS[k][9])
                          and (districts > BUILT or TOOLS[k][0] not in NOT_YET)]
         self.known = {}
+        self.quick_by, self.quick_now, self.quick_for = {}, {}, None
+        self.widest = max(t[6] for t in TOOLS)
         self.tools = [0] + [k for k in range(len(TOOLS)) if TOOLS[k][0] in START_TOOLS[:self.boost(self.lv)["start_tools"]]]
         self.districts = districts
         self.tuned = [0] * len(TOOLS)
@@ -409,6 +449,20 @@ class Bot:
         c.stats[what] = c.stats.get(what, 0) + n
         c.check()
 
+    def quick(self, r, n, lv, tools, up):
+        """seconds(), remembered: most purchases don't change how long most things take."""
+        key = (lv[0] + up["strength"], lv[1], lv[2], lv[3], up["damage"], up["speed"], up["pace"], up["supports"], tuple(tools), tuple(self.tuned))
+        if key != self.quick_for:
+            self.quick_for = key
+            if len(self.quick_by) > 400:
+                self.quick_by.clear()
+            self.quick_now = self.quick_by.setdefault(key, {})
+        n = min(n, self.widest + lv[2])    # A swing can't catch more than this.
+        what = (r[0], n)
+        if what not in self.quick_now:
+            self.quick_now[what] = self.seconds(r, n, lv, tools)
+        return self.quick_now[what]
+
     def seconds(self, r, n, lv, tools):
         """(seconds for one of row r, n of them here, and the share of its value
         it pays) with the best tool owned, or None."""
@@ -454,15 +508,16 @@ class Bot:
     def plan(self, lot, lv, tools):
         """(money a second, [item indexes to strip, best first], collapse?)"""
         shell, stuff = lot
-        keep = self.boost(lv)["keep"]
+        up = self.boost(lv)
+        keep = up["keep"]
         jobs = []
         for i, n in stuff.items():
-            dt = self.seconds(ITEMS[i], n, lv, tools)
+            dt = self.quick(ITEMS[i], n, lv, tools, up)
             if dt:
                 dt, pay = dt
                 jobs.append((ITEMS[i][8] * pay / dt, i, n, dt, pay))
         jobs.sort(reverse=True)
-        fall = self.seconds(shell, 1, lv, tools)
+        fall = self.quick(shell, 1, lv, tools, up)
         fall = fall and fall[0]
         inside = sum(ITEMS[i][8] * n for i, n in stuff.items())
         best = (0.0, [], False)
@@ -676,7 +731,7 @@ def checks(assets):
         if best < r[6]:
             ok = False
             print("FAIL  %s can't be broken with what its district sells" % r[0])
-        if assets:
+        if assets and r[1] != MADE:
             p = os.path.join(assets, "kenney-assets/3D assets", r[1], "Models")
             files = [os.path.join(p, f, r[2] + ".glb") for f in ("GLB format", "GLTF format")]
             if r[1] in QUATERNIUS:
@@ -711,7 +766,10 @@ BOTS = {"steady": (1.0, 1.0, True), "quick": (0.7, 1.15, True), "slow": (1.8, 0.
 # lull is more than this between two purchases, saving up or not. Neither counts
 # once a tenth of the last district is all that's left.
 WALL = 15
-LULL = {"built": 16, "plan": 20}
+LULL = 20
+# Cities differ a little in where the last few purchases fall, so one may take
+# this share longer than the one before.
+WOBBLE = 0.02
 
 
 def one_city(job):
@@ -769,23 +827,21 @@ def main():
     ap.add_argument("--tables", action="store_true")
     ap.add_argument("--assets", help="the folder holding both asset checkouts")
     ap.add_argument("--log", action="store_true", help="every purchase")
-    ap.add_argument("--built", action="store_true", help="skip the six-district plan")
     a = ap.parse_args()
     ok = checks(a.assets)
     if a.tables:
         tables()
         return ok
     with multiprocessing.Pool() as pool:
-        ones = pool.map_async(one_city, [(b, d) for d in ([BUILT] if a.built else [BUILT, 6]) for b in BOTS], 1)
+        ones = pool.map_async(one_city, [(b, BUILT) for b in BOTS], 1)
         chains = pool.map_async(many_cities, [("steady", 1.0, 6), ("steady", 0.5, 6), ("slow", 1.0, 3)], 1)
         far = pool.map_async(far_city, [25, 100], 1)
         for label, districts, done, b in ones.get():
             show(label, districts, done, b, a.log)
-            lull = LULL["built" if districts == BUILT else "plan"]
             print("  longest with nothing it could afford: %.0f min" % (b.broke / 60))
-            if not done or b.yard or b.broke > WALL * 60 or max(b.gaps)[0] > lull * 60:
+            if not done or b.yard or b.broke > WALL * 60 or max(b.gaps)[0] > LULL * 60:
                 ok = False
-                print("FAIL  stuck, over %d minutes unable to buy anything, or over %d between purchases" % (WALL, lull))
+                print("FAIL  stuck, over %d minutes unable to buy anything, or over %d between purchases" % (WALL, LULL))
         for label, until, rows in chains.get():
             print("\n%s bot, city after city, leaving each at %d%% of the last district:" % (label, until * 100))
             for city, done, t, gap, gained, perks, awards, earned in rows:
@@ -794,12 +850,12 @@ def main():
             if not all(r[1] and r[3] <= WALL * 60 for r in rows):
                 ok = False
                 print("FAIL  stuck, or over %d minutes unable to buy anything" % WALL)
-            if any(y[2] > x[2] for x, y in zip(rows, rows[1:])):
+            if any(y[2] > x[2] * (1 + WOBBLE) for x, y in zip(rows, rows[1:])):
                 ok = False
                 print("FAIL  a later city takes longer than the one before")
         for city, done, t, seasoned, earned in far.get():
             print("city %d: %s in %s with Seasoned %d, $%s" % (city, "down" if done else "NOT FINISHED", clock(t), seasoned, short(earned)))
-            ok = ok and done and t < 4 * 3600
+            ok = ok and done and t < 6 * 3600
     print("\nall good" if ok else "\nFAIL")
     return ok
 

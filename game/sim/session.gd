@@ -9,8 +9,15 @@ signal earned(amount: float, what: Dictionary)
 signal chain_changed(chain: float)
 ## A building has lost its last support and comes down in `seconds`.
 signal warned(lot: Lot, seconds: float)
-## It's down and paid for: {"shell", "buried_pay", "buried", "stripped"}.
+## It's down and paid for: {"shell", "buried_pay", "buried", "stripped", "tidy"}.
 signal fell(lot: Lot, result: Dictionary)
+## The crew finished off a building in a district you've moved on from.
+signal mopped(lot: Lot)
+## What the crew made of the rubble while you were away.
+signal rubble_sorted(amount: float)
+## Somebody's got what their card asked for: see Letters. `found` is when the
+## crew dug a keepsake out of the rubble because you hadn't.
+signal answered(letter: int, paid: float, found: bool)
 ## You've earned an award, and it already counts.
 signal awarded(award: Dictionary)
 
@@ -19,6 +26,12 @@ const COUNTDOWN := 6.0
 ## The share of the last district that has to be down before you can sign for
 ## another city.
 const SIGN_AT := 0.5
+## What a building that falls in its own footprint pays on top.
+const TIDY_PAY := 0.25
+## The crew take this long over each building in a district two behind yours,
+## for this share of what's left in it.
+const MOP_UP := 150.0
+const MOP_PAY := 0.5
 ## The most time away that counts, for one absence.
 const AWAY_MOST := 8.0 * 3600.0
 ## What you earn a minute is judged over about this many seconds.
@@ -66,6 +79,11 @@ func tick(delta: float) -> void:
 			_falling[lot] -= step
 			if _falling[lot] <= 1e-9:
 				_collapse(lot, clock)
+		if _mopping():
+			progress.mopping += step
+			if progress.mopping >= MOP_UP - 1e-9:
+				progress.mopping = 0.0
+				_mop_up()
 		surge.tick(step)
 		if surge.wants_job:
 			_ring()
@@ -95,18 +113,24 @@ func _soonest() -> float:
 		out = minf(out, chain_left)
 	for left: float in _falling.values():
 		out = minf(out, left)
+	if _mopping():
+		out = minf(out, MOP_UP - progress.mopping)
 	return maxf(out, 1e-9)
 
 
 ## Time that passed without you: the window hidden, the machine asleep, the
 ## game closed. Only the city's clock moves; your chain and a creaking building
-## wait for you. Returns the seconds that counted. Whatever is ever earned
-## while away belongs here, as one sum over that number.
+## wait for you. The crew sort the rubble. Returns the seconds that counted.
+## Whatever is ever earned while away belongs here, as one sum over that number.
 func away(seconds: float) -> float:
 	if not is_finite(seconds) or seconds <= 0.0:
 		return 0.0
 	var counted := minf(seconds, AWAY_MOST)
 	clock += counted
+	var got := progress.sort_rubble(counted / AWAY_MOST)
+	if got > 0.0:
+		career.count("earned", got)
+		rubble_sorted.emit(got)
 	return counted
 
 
@@ -131,6 +155,8 @@ func break_thing(lot: Lot, i: int, shot := false) -> Dictionary:
 	_bump_chain()
 	earned.emit(paid, t)
 	_counted(t, paid)
+	if lot.letter >= 0 and Letters.keepsake(lot.letter) == "" and i == lot.letter_on():
+		_answer(lot)
 	return {"paid": paid, "clean": clean, "chain": at}
 
 
@@ -175,18 +201,80 @@ func _collapse(lot: Lot, at: float) -> void:
 		return
 	var inside := lot.inside_left(true)
 	var buried := lot.things_left(true)
-	var shell := progress.pay(lot.building.value)
+	var tidy := Structure.new(lot).tidy()
+	var shell := progress.pay(lot.building.value * (1.0 + TIDY_PAY if tidy else 1.0))
 	var rest := progress.pay(inside * float(progress.boosts().keep))
-	lot.down = true
-	lot.cleared_at = at
+	_flatten(lot, at)
 	progress.count_broken(lot.building.id)
-	career.count("buildings")
 	_took(shell + rest)
-	if city.in_district(lot.district()).all(func(l: Lot) -> bool: return l.down):
-		career.count("districts")
 	earned.emit(shell + rest, lot.building)
 	_counted(lot.building, shell + rest)
-	fell.emit(lot, {"shell": shell, "buried_pay": rest, "buried": buried, "stripped": lot.gone.size()})
+	fell.emit(lot, {"shell": shell, "buried_pay": rest, "buried": buried, "stripped": lot.gone.size(), "tidy": tidy})
+	_find_letter(lot)
+
+
+func _flatten(lot: Lot, at: float) -> void:
+	lot.down = true
+	lot.cleared_at = at
+	career.count("buildings")
+	if city.in_district(lot.district()).all(func(l: Lot) -> bool: return l.down):
+		career.count("districts")
+
+
+## Whether the crew have old districts to be getting on with.
+func _mopping() -> bool:
+	return progress.district >= 2 and progress.crew() > 0
+
+
+## The crew bring down the next building you left behind. Any with a card you
+## haven't answered is left for you.
+func _mop_up() -> void:
+	for lot in city.lots:
+		if lot.district() > progress.district - 2:
+			return
+		if lot.down or lot.district() == progress.place or lot.letter >= 0 and progress.state_of(lot.letter) != "done":
+			continue
+		var paid := progress.pay(lot.worth_left() * MOP_PAY)
+		_flatten(lot, clock)
+		_took(paid)
+		earned.emit(paid, lot.building)
+		mopped.emit(lot)
+		check_awards()
+		return
+
+
+# --- The residents' cards --------------------------------------------------------
+
+## You've picked up what a card asked for.
+func take_keepsake(lot: Lot) -> void:
+	if lot.letter >= 0 and Letters.keepsake(lot.letter) != "" and progress.state_of(lot.letter) not in ["pocket", "done"]:
+		progress.mark(lot.letter, "pocket")
+
+
+## The keepsakes in your pocket go on the van. Returns how many.
+func hand_in() -> int:
+	var n := 0
+	for lot in city.lots:
+		if lot.letter >= 0 and progress.state_of(lot.letter) == "pocket":
+			_answer(lot)
+			n += 1
+	return n
+
+
+func _answer(lot: Lot) -> void:
+	var k := lot.letter
+	var found := Letters.keepsake(k) != "" and progress.state_of(k) != "pocket"
+	progress.mark(k, "done")
+	var paid := progress.pay(Letters.pay(k, lot.district()))
+	_took(paid)
+	earned.emit(paid, {})
+	answered.emit(k, paid, found)
+
+
+## Whatever a building took with it, the crew find.
+func _find_letter(lot: Lot) -> void:
+	if lot.letter >= 0 and progress.state_of(lot.letter) not in ["pocket", "done"]:
+		_answer(lot)
 
 
 func _bump_chain() -> void:
@@ -353,8 +441,13 @@ func permit_open() -> bool:
 	return progress.district + 1 < Catalog.BUILT and city.district_done(progress.district) >= float(progress.boosts().clearance)
 
 
+## Nothing, once every last building in the district before is down.
+func permit_price() -> float:
+	return 0.0 if city.in_district(progress.district).all(func(l: Lot) -> bool: return l.down) else progress.permit_price(progress.district + 1)
+
+
 func buy_permit() -> bool:
-	return permit_open() and progress.buy_permit(progress.district + 1)
+	return permit_open() and progress.buy_permit(progress.district + 1, permit_price())
 
 
 ## Moves you to another district you have the permit for.
@@ -383,6 +476,10 @@ static func from_dict(d: Dictionary) -> Session:
 	s.city.from_dict(SaveCodec.dictionary(d, "city"), s.clock)
 	s.ease_props()
 	s.settle()
+	# Cards on what was already gone when the first of them were written.
+	for lot in s.city.lots:
+		if lot.letter >= 0 and (lot.down or Letters.keepsake(lot.letter) == "" and lot.gone.has(lot.letter_on())):
+			s._find_letter(lot)
 	s.check_awards()
 	s.surge.wait = s._job_wait()
 	return s

@@ -18,6 +18,7 @@ var _since := 0.0
 
 func _ready() -> void:
 	air = Atmosphere.new()
+	air.place = Game.progress.place
 	depot = Depot.new()
 	depot.position = Vector3(-72, 0, 12)
 	crew = Crew.new()
@@ -29,6 +30,7 @@ func _ready() -> void:
 	refresh(true)
 	Game.progress_changed.connect(func(): _stale = true)
 	Game.fell.connect(_on_fell)
+	Game.mopped.connect(func(_lot): _stale = true)
 	Game.bought.connect(_on_bought)
 
 

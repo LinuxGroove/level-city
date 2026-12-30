@@ -7,6 +7,11 @@ extends Node3D
 const HAZE := {"fog": Color("c9c6b8"), "begin": 45.0, "end": 760.0, "density": 0.86, "top": Color("5d87ab"), "horizon": Color("d3d2c6"), "sun": Color("ffeacb"), "warmth": 1.05}
 const CLEAR := {"fog": Color("c4d6e2"), "begin": 90.0, "end": 1150.0, "density": 0.66, "top": Color("3f84cc"), "horizon": Color("cfe2ea"), "sun": Color("fff3dc"), "warmth": 1.18}
 const CLEARS_IN := 4.0
+## How far the light leans to the district's own, in Street.PLACES.
+const LEAN := 0.6
+
+## Which district's light it is.
+var place := 0
 
 var environment: Environment
 var sun: DirectionalLight3D
@@ -96,9 +101,12 @@ func _set_clear(k: float) -> void:
 	environment.fog_depth_end = mix.call("end")
 	environment.fog_density = mix.call("density")
 	environment.adjustment_saturation = mix.call("warmth")
-	_sky.sky_top_color = mix.call("top")
-	_sky.sky_horizon_color = mix.call("horizon")
-	sun.light_color = mix.call("sun")
+	var here: Dictionary = Street.PLACES[place]
+	var lean := LEAN if place > 1 else 0.0    # The two above were picked for the first two.
+	environment.fog_light_color = environment.fog_light_color.lerp(Color(here.haze), lean)
+	_sky.sky_top_color = (mix.call("top") as Color).lerp(Color(here.sky), lean)
+	_sky.sky_horizon_color = (mix.call("horizon") as Color).lerp(Color(here.haze), lean)
+	sun.light_color = (mix.call("sun") as Color).lerp(Color(here.sun), lean)
 
 
 func _light(turn: Vector3, colour: Color, energy: float) -> DirectionalLight3D:
