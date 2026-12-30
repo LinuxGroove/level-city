@@ -8,10 +8,7 @@ const CHAIN_STEP := 0.05
 const CHAIN_MAX := 2.0
 ## Seconds you have to break the next thing before the chain starts over.
 const CHAIN_TIME := 3.0
-const CHAIN_LONGER := 1.5
 const CLEAN_PAY := 5.0
-## The fifth tune-up, for those who've earned one, as a share of the tool's price.
-const FIFTH := 1.4
 
 
 ## `wind` is how far a heavy swing was drawn back, 0 to 1.
@@ -58,13 +55,13 @@ static func wind_time(tool: Dictionary, speed_level: int) -> float:
 	return float(Catalog.data().heavy.wind) / swings_per_second(tool, speed_level)
 
 
-static func payout(value: float, chain: float, salvage_level: int, clean := false, shot := false) -> float:
-	return value * chain * (1.0 + 0.08 * salvage_level) * (CLEAN_PAY if clean else 1.0) \
+static func payout(value: float, chain: float, salvage_level: int, clean := false, shot := false, clean_pay := CLEAN_PAY) -> float:
+	return value * chain * (1.0 + 0.08 * salvage_level) * (clean_pay if clean else 1.0) \
 			* (float(Catalog.data().gun_pay) if shot else 1.0)
 
 
 static func swings_per_second(tool: Dictionary, speed_level: int) -> float:
-	return tool.speed * (1.0 + 0.04 * speed_level)
+	return tool.speed * (1.0 + 0.02 * speed_level)
 
 
 static func hits(tool: Dictionary, follow_level: int, wind := 0.0) -> int:
@@ -72,34 +69,43 @@ static func hits(tool: Dictionary, follow_level: int, wind := 0.0) -> int:
 
 
 static func clean_chance(eye_level: int) -> float:
-	return 0.01 * eye_level
+	return 0.005 * eye_level
 
 
 static func crew_bonus(crew_level: int) -> float:
 	return 1.0 + 0.07 * crew_level
 
 
-## How much faster you get about: each level takes 5% off the time.
+static func depot_bonus(depot_level: int) -> float:
+	return 1.0 + 0.02 * depot_level
+
+
+## How much faster you get about: each level takes 2.5% off the time.
 static func pace(footwork_level: int) -> float:
-	return pow(0.95, -footwork_level)
+	return pow(0.975, -footwork_level)
 
 
 static func upgrade_price(upgrade: Dictionary, level: int) -> float:
 	return roundf(upgrade.price * pow(upgrade.growth, level))
 
 
+## What `count` of a kind of machine get through in a second. Every so many of
+## them, all of that kind go twice as fast.
+static func machine_work(machine: Dictionary, count: int) -> float:
+	var m: Dictionary = Catalog.data().machine
+	@warning_ignore("integer_division")
+	return count * float(machine.work) * pow(m.gives, count / int(m.mark))
+
+
+static func machine_price(machine: Dictionary, owned: int) -> float:
+	return roundf(machine.price * pow(Catalog.data().machine.growth, owned))
+
+
 static func tune_price(tool: Dictionary, tune_ups: int) -> float:
-	var shares: Array = Catalog.data().tune_prices
-	return roundf(tool.price * (float(shares[tune_ups]) if tune_ups < shares.size() else FIFTH))
+	return roundf(tool.price * float(Catalog.data().tune_prices[tune_ups]))
 
 
-## "$1,234", "$12.3K", "$4.56M".
-static func money(v: float) -> String:
-	if v < 100_000.0:
-		var s := str(int(floorf(v)))
-		return "$" + (s.left(-3) + "," + s.right(3) if s.length() > 3 else s)
-	for unit: Array in [[1e9, "B"], [1e6, "M"], [1e3, "K"]]:
-		if v >= unit[0]:
-			var n: float = v / unit[0]
-			return "$" + ("%.0f" % n if n >= 100.0 else "%.1f" % n if n >= 10.0 else "%.2f" % n) + str(unit[1])
-	return "$0"
+## To the nearest cent. Past 2^53 cents a float has none to round, and trying
+## would only knock the last digit about.
+static func cents(v: float) -> float:
+	return roundf(v * 100.0) / 100.0 if absf(v) < 9e13 else v

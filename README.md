@@ -48,13 +48,17 @@ With bare hands or gloves you can pick up loose things and throw them, once you'
 
 The residents left forty cards on things around the city. Most ask you to break something. Twelve want a keepsake sent on: take it with the use button and drop it at the van. None can be missed; the crew find whatever a building buries.
 
+There are 33 awards, surges for keeping a chain full, and rush jobs from Dot. Upgrades, tools, machines, cards, the map, plans, your reputation, awards and settings slide in from the sides as glass sheets (U, T, V, N, M, L, P, K, O, or Tab), with a glowing count when you can afford something, and buy 1, 10, 100 or as many as you can. Big numbers read as 1.25M or 1.25e6, as you like. Your depot grows, your crew turn up and the air clears as buildings go; **See it from above** on the Map page gives a view of the whole district.
+
 Hire a crew from Market Row on. They add to what everything pays, finish off districts two behind yours, and sort your rubble into money while the game is shut, for up to eight hours.
 
-When the last building is down there's an ending, and then another city: a new layout, prices and pay 15% higher, and reputation to spend on a better start.
+Money buys upgrades, tools and two things that make the rest go faster and faster. **Machines** (V) wreck buildings by themselves, eight kinds from a labourer to a tower eater, and every tenth of a kind makes all of that kind twice as fast. **Plans** (L) are bought once: 33 of them, each changing how something works or putting something new on sale, such as dominoes (a falling building takes next door with it) and aftershocks. Machines keep off whatever you're working on and anything with a card you haven't answered.
+
+When half of the last district is down you can sign for another city: a new layout, everything tougher and better paid. You leave your money, tools, machines and plans behind and take your reputation, which buys perks for good. When the last building is down there's an ending first.
 
 ## What isn't in it
 
-Online boards, a practice yard and tune-ups you can see on the tools. Nobody has yet played the whole ten hours by hand: the pacing comes from a bot (`tools/balance.py`), and the tests check that everything can be reached and broken and that every kind of building comes down.
+Online boards, a practice yard and tune-ups you can see on the tools. Nobody has yet played the whole city by hand: the pacing (a little over four hours for the first, two and a half for the second, under one by the sixth) comes from a bot (`tools/balance.py`), and the tests check that everything can be reached and broken and that every kind of building comes down.
 
 ## Privacy
 

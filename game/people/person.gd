@@ -1,7 +1,7 @@
 class_name Person
 extends StaticBody3D
-## Dot, or one of the crew: a body in work clothes and a hard hat, doing one
-## thing on a loop. Nothing you do can touch them.
+## Dot: a body in work clothes and a hard hat, doing one thing on a loop.
+## Nothing you do can touch them. The crew are game/show/crew.gd's.
 
 const BODIES := ["regular_female", "regular_male"]
 const HATS := {"Dot": "f4f1e8"}

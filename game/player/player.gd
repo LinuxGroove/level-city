@@ -108,8 +108,8 @@ func _ready() -> void:
 	charges.changed.connect(func(): hands_changed.emit())
 	machine = Machine.new()
 	camera.add_child(machine)
-	_take_up()
-	Game.progress.changed.connect(_on_progress)
+	_dress_hands()
+	Game.progress_changed.connect(_on_progress)
 	apply_settings()
 	LGSettings.changed.connect(func(_s, _k, _v): apply_settings())
 
@@ -121,7 +121,18 @@ func _on_progress() -> void:
 		_hit_in = -1.0
 		if carry.full() and not Rules.is_hands(Game.progress.tool()) and not carry.put_down():
 			carry.throw()    # A tool just bought needs a hand free.
+	_dress_hands()
+	(_near.shape as CapsuleShape3D).height = reach()    # A plan may have made it longer.
+
+
+func _dress_hands() -> void:
+	var p := Game.progress
+	if p.held != hands._held:
 		_take_up()
+	if hands.fit(int(p.tools.get("work_gloves", 0)), int(p.tools.get(p.held, 0))):
+		hands.jolt(1.0)
+		if Fx.at:
+			Fx.at.chips(camera.global_transform * Vector3(0.2, -0.15, -0.8), "cheer", 0.5)
 
 
 func _take_up() -> void:
@@ -142,7 +153,7 @@ func _take_up() -> void:
 func reach() -> float:
 	if armed():
 		return LONG_REACH if Game.progress.held == "long_rifle" else GUN_REACH
-	return Machine.REACHES.get(Game.progress.held, REACH)
+	return Machine.REACHES.get(Game.progress.held, REACH) * float(Game.progress.boosts().reach)
 
 
 func armed() -> bool:
@@ -194,7 +205,7 @@ func use() -> void:
 func reload() -> void:
 	if not armed() or _reloading > 0.0 or rounds_left() >= MAGS[Game.progress.held]:
 		return
-	_reloading = RELOADS[Game.progress.held]
+	_reloading = RELOADS[Game.progress.held] / float(Game.progress.boosts().reload)
 	hands.reload(_reloading)
 	Fx.at.play("reload", camera.global_position, -10.0)
 	hands_changed.emit()
@@ -235,7 +246,7 @@ func _physics_process(delta: float) -> void:
 		_look(-stick.x * absf(stick.x) * turn * delta, -stick.y * absf(stick.y) * turn * 0.75 * delta)
 		if Input.is_action_just_pressed("jump") and is_on_floor():
 			velocity.y = JUMP
-	var pace := WALK * Rules.pace(Game.progress.level("footwork"))
+	var pace := WALK * Game.progress.pace()
 	var want := (global_basis * Vector3(move.x, 0, move.y)) * pace
 	var grip := 14.0 if is_on_floor() else 4.0
 	velocity.x = lerpf(velocity.x, want.x, minf(1.0, grip * delta))
@@ -376,7 +387,7 @@ func _swinging(delta: float) -> void:
 		elif _cool <= 0.0 and Input.is_action_pressed("swing"):
 			stick_on()
 	elif back and not steady and _cool <= 0.0:
-		wind(wound + delta / Rules.wind_time(Game.progress.tool(), Game.progress.level("swing_speed")))
+		wind(wound + delta / Game.progress.wind_time())
 	elif wound > 0.0:
 		swing()
 	elif _cool <= 0.0 and Input.is_action_pressed("swing"):
@@ -396,7 +407,7 @@ func throw() -> Thrown:
 	var t := carry.throw()
 	hands.throw()
 	_cool = 0.45
-	Game.progress.notes["threw"] = int(Game.progress.notes.get("threw", 0)) + 1
+	Game.progress.tally("threw")
 	hands_changed.emit()
 	return t
 
@@ -404,10 +415,10 @@ func throw() -> Thrown:
 ## Starts a swing; it lands a moment later, when the hand gets there.
 func swing() -> void:
 	var tool := Game.progress.tool()
-	var every := 1.0 / Rules.swings_per_second(tool, Game.progress.level("swing_speed"))
+	var every := 1.0 / Game.progress.swings_per_second()
 	_swung_wind = wound if wound > HARDLY else 0.0
 	if _swung_wind >= 1.0:
-		Game.progress.notes["heavy"] = int(Game.progress.notes.get("heavy", 0)) + 1
+		Game.progress.tally("heavy")
 	wound = 0.0
 	_cool = every
 	if STEADY.has(tool.id):
@@ -467,7 +478,7 @@ func _rumble(broke: bool) -> void:
 ## The other things this swing reaches: the nearest to the first, of the same
 ## kind of target, that this tool can break.
 func _others(house: House, first: Node3D) -> Array:
-	var more := Rules.hits(Game.progress.tool(), Game.progress.level("follow_through"), _swung_wind) - 1
+	var more := Game.progress.hits(_swung_wind) - 1
 	if more <= 0:
 		return []
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -490,13 +501,18 @@ func _others(house: House, first: Node3D) -> Array:
 # --- Charges -----------------------------------------------------------------
 
 func charges_left() -> int:
-	return int(_bag.get(Game.progress.held, BAGS.get(Game.progress.held, 0)))
+	return int(_bag.get(Game.progress.held, bag_size()))
+
+
+## How many charges you can carry at once.
+func bag_size() -> int:
+	return roundi(BAGS.get(Game.progress.held, 0) * float(Game.progress.boosts().bag))
 
 
 func _make_up(delta: float) -> void:
 	var id := Game.progress.held
 	var had := charges_left()
-	_bag[id] = minf(BAGS[id], float(_bag.get(id, BAGS[id])) + delta * Rules.swings_per_second(Game.progress.tool(), Game.progress.level("swing_speed")))
+	_bag[id] = minf(bag_size(), float(_bag.get(id, bag_size())) + delta * Game.progress.swings_per_second())
 	if charges_left() != had:
 		hands_changed.emit()
 
@@ -520,7 +536,7 @@ func stick_on() -> void:
 		Fx.at.play("bounce", target_point, -5.0, 1.3)
 		return
 	hands.swing(STICK_TIME * 2.0)
-	_bag[Game.progress.held] = float(_bag.get(Game.progress.held, BAGS[Game.progress.held])) - 1.0
+	_bag[Game.progress.held] = float(_bag.get(Game.progress.held, bag_size())) - 1.0
 	charges.place(target, target_point, _target_out)
 
 
@@ -536,7 +552,7 @@ func shoot() -> void:
 		reload()
 		return
 	rounds[tool.id] = rounds_left() - 1
-	_cool = 1.0 / Rules.swings_per_second(tool, Game.progress.level("swing_speed"))
+	_cool = 1.0 / Game.progress.swings_per_second()
 	Fx.at.play(tool.id, camera.global_position, -4.0)
 	Fx.at.flash(hands.muzzle())
 	hands.kick(1.0 if tool.id in ["shotgun", "long_rifle"] else 0.35 if tool.id == "assault_rifle" else 0.6)
@@ -553,7 +569,7 @@ func shoot() -> void:
 		_trace(-camera.global_basis.z, 1.0, struck, where)
 	var order := struck.keys()
 	order.sort_custom(func(a: Node3D, b: Node3D): return struck[a] > struck[b])
-	var left := Rules.hits(tool, Game.progress.level("follow_through"))
+	var left := Game.progress.hits()
 	var from := camera.global_position
 	for b: Node3D in order:
 		if not is_instance_valid(b) or b.is_queued_for_deletion():

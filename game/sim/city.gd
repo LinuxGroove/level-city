@@ -3,18 +3,13 @@ extends RefCounted
 ## The whole of Saltmere as plain data: 334 lots in six districts, holding
 ## between them exactly the things the catalogue counts.
 
+## The first city's. Each one after it has the next.
 const SEED := 51
-## What each city after Saltmere is called, and how much dearer it is.
-const NAMES := ["Saltmere", "Brinewick", "Coldharbour", "Tinmouth", "Marlow Quay", "Ashby Deep"]
-const DEARER := 1.15
 
 var lots: Array[Lot] = []
-var number := 0            ## 0 for Saltmere.
 
 
-func _init(p_number := 0) -> void:
-	number = p_number
-	Catalog.set_prices(pow(DEARER, number))
+func _init(number := 1) -> void:
 	for d in Catalog.data().districts.size():
 		var shells: Array[Dictionary] = []
 		for b: Dictionary in Catalog.buildings_in(d):
@@ -24,8 +19,8 @@ func _init(p_number := 0) -> void:
 		for n in shells.size():
 			var lot := Lot.new()
 			lot.index = lots.size()
+			lot.seed = SEED + number - 1
 			lot.number = n
-			lot.seed = SEED + number
 			lot.building = shells[n]
 			for t: Dictionary in things:
 				# The same share-out as the balance script's, so the counts add up.
@@ -34,15 +29,23 @@ func _init(p_number := 0) -> void:
 				if k > 0:
 					lot.counts[t.id] = k
 			lots.append(lot)
-	Letters.share_out(lots, SEED + number)
-
-
-func name() -> String:
-	return NAMES[number % NAMES.size()]
+	Letters.share_out(lots, SEED + number - 1)
 
 
 func in_district(d: int) -> Array[Lot]:
 	return lots.filter(func(l: Lot): return l.district() == d)
+
+
+## The lots either side of one, along the same side of the same street.
+func next_door(lot: Lot) -> Array[Lot]:
+	var row: int = Street.PLACES[lot.district()].a_side * 2
+	var out: Array[Lot] = []
+	for by: int in [-2, 2]:
+		var n := lot.number + by
+		@warning_ignore("integer_division")
+		if n >= 0 and n / row == lot.number / row and lot.index + by < lots.size() and lots[lot.index + by].district() == lot.district():
+			out.append(lots[lot.index + by])
+	return out
 
 
 func standing() -> int:
@@ -68,7 +71,8 @@ func to_dict() -> Dictionary:
 	return out
 
 
-func from_dict(d: Dictionary) -> void:
-	for k: String in d:
-		if int(k) < lots.size():
-			lots[int(k)].from_dict(d[k])
+## `now` is the city's clock.
+func from_dict(d: Dictionary, now: float) -> void:
+	for l in lots:
+		if l.district() < Catalog.BUILT and d.get(str(l.index)) is Dictionary:
+			l.from_dict(d[str(l.index)], now)

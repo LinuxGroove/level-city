@@ -5,10 +5,9 @@ extends Node3D
 ## thing inside becomes something you can hit; close it and only what's
 ## changed is kept, in its Lot.
 
+## The dust has settled.
 signal fell(house: House, result: Dictionary)
-signal warned(house: House, seconds: float)
 
-const COUNTDOWN := 6.0
 ## The share of a panel's damage a wall that holds nothing up takes.
 const LIGHT_PANEL := 0.4
 const GLASS := {"id": "window_glass", "name": "Window glass", "material": "glass", "class": "any", "strength": 0, "integrity": 4,
@@ -52,6 +51,9 @@ const STAIRS_RUN := 2.95
 const STAIRS_Z := -1.1
 const STAIRS_WIDE := 1.0
 ## Panels that go when the building does, and not before.
+## How far a break can shake something else loose, and how long that takes.
+const SHAKES := 4.0
+const SHAKES_AFTER := 0.14
 const HELD_UP := ["floor", "roof", "post", "cornice", "mass"]
 
 static var _far := {}
@@ -63,7 +65,6 @@ var debris: Debris
 var is_open := false
 var falling := false
 var _far_mesh: MeshInstance3D
-var _far_out: MeshInstance3D    ## What stands outside or hangs on the front.
 var _far_body: StaticBody3D
 var _inside: Node3D
 var _panels := {}          ## Panel index: its StaticBody3D.
@@ -90,13 +91,13 @@ func _ready() -> void:
 	_far_body = StaticBody3D.new()
 	_far_body.collision_layer = Layers.WORLD
 	_far_body.collision_mask = 0
-	_far_out = MeshInstance3D.new()
-	add_child(_far_out)
 	var plan := lot.get_plan()
 	Kit.box_shape(_far_body, Vector3(plan.half.x * 2, plan.tall, plan.half.y * 2), Vector3(0, plan.tall / 2, 0))
 	add_child(_far_body)
 	_garden = Garden.make(lot)
 	add_child(_garden)
+	Game.warned.connect(_on_warned)
+	Game.fell.connect(_on_fell)
 	_show_far()
 
 
@@ -105,7 +106,7 @@ func open() -> void:
 		return
 	is_open = true
 	_far_mesh.visible = false
-	_far_out.visible = false
+	Batch.at.clear(self)
 	_body_on(_far_body, false)
 	_inside = Node3D.new()
 	add_child(_inside)
@@ -210,6 +211,8 @@ func health(body: Node) -> float:
 
 ## Hits it. Returns true if that broke it.
 func hit(body: Node, damage: float, from: Vector3, at: Vector3, shot := false) -> bool:
+	if not _stands(body):
+		return false
 	var key := _key(body)
 	var left: float = _hp.get(key, _full_hp(body)) - damage
 	_hp[key] = left
@@ -218,12 +221,20 @@ func hit(body: Node, damage: float, from: Vector3, at: Vector3, shot := false) -
 	if left > 0.0:
 		_shake(body)
 		Fx.at.dust(at, 0.35)
+		Fx.at.chips(at, row.material, 0.6)
+		Fx.at.damage(at, damage)
 		return false
 	if body.has_meta("thing"):
 		_break_thing(body.get_meta("thing"), from, shot)
 	else:
 		_break_panel(body.get_meta("panel"), from)
 	return true
+
+
+## Whether it's still in its place. One that broke this frame can still be found
+## by a second pellet, or a blast.
+func _stands(body: Node) -> bool:
+	return _things.get(body.get_meta("thing")) == body if body.has_meta("thing") else _panels.get(body.get_meta("panel")) == body
 
 
 func _key(body: Node) -> String:
@@ -295,9 +306,31 @@ func _shatter(i: int, x: Transform3D, from: Vector3, shot: bool) -> void:
 	else:
 		debris.burst(Kit.pieces(t.id), x, from, 2.6)
 		Fx.at.dust(mid, clampf(_size(t.id).length() * 0.45, 0.25, 1.2))
-	var r := Game.broke(lot, i, shot)
+	var r := Game.session.break_thing(lot, i, shot)
 	Fx.at.money(mid, r.paid, r.clean, r.chain)
+	Fx.at.chips(mid, Catalog.thing(t.id).material, 1.0)
+	if r.clean:
+		Fx.at.chips(mid, "cheer", 0.5)
 	Fx.at.play("money", mid, -12.0, 0.9 + 0.35 * (r.chain - 1.0))
+	if r.get("again", false):
+		create_tween().tween_callback(_aftershock.bind(mid)).set_delay(SHAKES_AFTER)
+
+
+## One break shakes another loose: the nearest thing you could have broken.
+func _aftershock(from: Vector3) -> void:
+	if not is_open or falling:
+		return
+	var best := -1
+	var how := SHAKES
+	for i: int in _things:
+		var far := middle_of(_things[i]).distance_to(from)
+		if far < how and not keeping(i) and Game.progress.owned_tool_for(Catalog.thing(lot.plan.things[i].id)) != "":
+			how = far
+			best = i
+	if best >= 0:
+		Fx.at.dust(middle_of(_things[best]), 0.8)
+		Fx.at.play(Fx.sound_for(Catalog.thing(lot.plan.things[best].id).material), middle_of(_things[best]), -3.0, 0.8)
+		_break_thing(best, from)
 
 
 ## What stood on something that broke falls to the floor, and breaks if you
@@ -329,22 +362,20 @@ func _break_panel(i: int, from: Vector3) -> void:
 	var body: StaticBody3D = _panels[i]
 	var mid := body.global_transform * Vector3(0, p.tall / 2.0, -0.1)
 	if p.kind == "window" and not lot.glass_gone.has(i):
-		lot.glass_gone[i] = true
+		Game.session.break_glass(lot, i)
 		body.queue_free()
 		_panels.erase(i)
 		_add_panel(i)
 		debris.burst(Kit.pieces("wine_glass") + Kit.pieces("wine_glass"), body.global_transform * Transform3D(Basis.from_scale(Vector3.ONE * 3.0), Vector3(0, 1.2, -0.1)), from, 2.0)
 		Fx.at.play("glass", mid, 0.0)
 		return
-	lot.walls_gone[i] = true
 	_panels.erase(i)
 	body.queue_free()
 	_scatter(p, body.global_transform, from, 2.4)
 	Fx.at.dust(mid, 1.9, Color("c9b09a"))
+	Fx.at.chips(mid, "brick", 1.6)
 	Fx.at.play("brick", mid, 2.0, 0.8)
-	Game.bump_chain()
-	if p.support and structure.falls() and not falling:
-		_start_fall()
+	Game.session.break_panel(lot, i)
 
 
 ## Takes a wall out whole, glass and all.
@@ -376,23 +407,32 @@ func _scatter(p: Dictionary, x: Transform3D, from: Vector3, push: float, share :
 
 # --- Coming down -------------------------------------------------------------
 
-func _start_fall() -> void:
+## The countdown is the Session's. This is what it looks like.
+func _on_warned(which: Lot, seconds: float) -> void:
+	if which != lot or not is_inside_tree():
+		return
 	falling = true
-	warned.emit(self, COUNTDOWN)
 	Fx.at.play("wood", global_position + Vector3.UP * 3, 4.0, 0.5)
 	var t := create_tween()
 	for i in 5:
-		t.tween_interval(COUNTDOWN / 5.0)
+		t.tween_interval(seconds / 5.0)
 		t.tween_callback(func():
 			Fx.at.play("wood", global_position + Vector3(randf_range(-3, 3), 4, randf_range(-4, 4)), 2.0, 0.55)
 			Fx.at.dust(global_transform * Vector3(randf_range(-3, 3), 2.9, randf_range(-5, 5)), 1.5)
-			_shake(_inside))
-	t.tween_callback(_fall)
+			if not lot.down:
+				_shake(_inside))
 
 
 ## Straight down, now.
-func _fall() -> void:
-	var result := Game.collapsed(lot)
+func _on_fell(which: Lot, result: Dictionary) -> void:
+	if which != lot or not is_inside_tree():
+		return
+	if not is_open:    # Too far off to have an inside: it's just not there any more.
+		falling = false
+		_show_far()
+		fell.emit(self, result)
+		return
+	falling = true
 	var lean := structure.lean()
 	# Street level goes first.
 	for i: int in _panels:
@@ -457,27 +497,32 @@ func _fall() -> void:
 		_on.clear()
 		is_open = false
 		falling = false
-		lot.cleared_at = Game.progress.played
 		_show_far()
 		fell.emit(self, result))
+
+
+## It went while you were away: there's just nothing there.
+func gone() -> void:
+	if falling or is_open:
+		return
+	_show_far()
 
 
 # --- Building it -------------------------------------------------------------
 
 func _show_far() -> void:
-	_far_mesh.visible = not lot.down
-	_far_out.visible = not lot.down
+	Batch.at.clear(self)
+	_far_mesh.visible = false
 	_body_on(_far_body, not lot.down)
 	_garden.refresh()
 	if lot.down:
 		return
 	var plan := lot.get_plan()
-	var out := []
+	# What stands outside or hangs on the front.
 	for i in plan.things.size():
 		var t: Dictionary = plan.things[i]
 		if t.get("outside", false) and not lot.gone.has(i):
-			out.append([_model(t), t.xform * _model_at(t)])
-	_far_out.mesh = Kit.merged(out)
+			_batch(_model(t), t.xform * _model_at(t))
 	var key := "%s|%s|%s" % [lot.building.id, plan.family, plan.mirror]
 	var worn := not (lot.walls_gone.is_empty() and lot.glass_gone.is_empty())
 	if worn or not _far.has(key):
@@ -497,9 +542,21 @@ func _show_far() -> void:
 		var mesh := _tinted(Kit.merged(parts), plan)
 		if worn:
 			_far_mesh.mesh = mesh
+			_far_mesh.visible = true
 			return
 		_far[key] = mesh
-	_far_mesh.mesh = _far[key]
+	# A whole house looks like every other of its kind, so they're drawn
+	# together. A street has too few shops of a kind for that to pay: apart, the
+	# ones out of sight are left out.
+	if lot.district() == 0:
+		_batch(_far[key], Transform3D.IDENTITY)
+	else:
+		_far_mesh.mesh = _far[key]
+		_far_mesh.visible = true
+
+
+func _batch(mesh: Mesh, x: Transform3D) -> void:
+	Batch.at.put(self, Street.block(lot.district(), lot.number), mesh, [global_transform * x] as Array[Transform3D])
 
 
 static func _tinted(mesh: ArrayMesh, plan: HousePlan) -> ArrayMesh:

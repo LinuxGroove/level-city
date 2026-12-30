@@ -8,6 +8,8 @@ const HINTS := [
 	["swing", "swing", "Hold to keep swinging. Start with the crockery."],
 	["clipboard", "clipboard", "Spend it: Strength breaks bigger things."],
 	["van", "use", "The van sells tools. Gloves first."],
+	["plans", "page_plans", "Plans are bought once, and lead to more."],
+	["machines", "page_machines", "Hire a labourer. They'll work while you do."],
 	["heavy", "heavy", "Hold to wind up a heavy swing, then let go. It'll break this."],
 	["lift", "use", "Pick it up. It breaks what it hits."],
 	["throw", "heavy", "Hold to aim, let go to throw."],
@@ -25,6 +27,8 @@ var _strength: Label
 var _bar: ProgressBar
 var _percent: Label
 var _standing: Label
+var _machines: Label
+var _machines_bar: ProgressBar
 var _tools: HBoxContainer
 var _tag: PanelContainer
 var _tag_name: Label
@@ -51,6 +55,12 @@ var _rack_key := ""
 var _count_left := 0.0
 var _wind_bar: ProgressBar
 var _rounds: Label
+var _surge: SurgePanel
+var rails: Rails
+## Everything round the middle of the screen, put away while a page is open.
+var _centre: Control
+var _low: VBoxContainer
+var _rack_plate: Control
 var _scope := Scope.new()
 
 
@@ -62,21 +72,27 @@ func _ready() -> void:
 	_scope.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_scope)
 	add_child(_root)
+	_centre = Control.new()
+	_centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_centre)
 	_top()
 	_tag_box()
 	_middle()
 	_bottom()
+	rails = Rails.new()
+	_root.add_child(rails)
 	_shown_money = Game.progress.money
-	Game.progress.changed.connect(_refresh)
-	Game.earned.connect(func(_a, _w): _refresh())
+	Game.progress_changed.connect(_refresh)
 	refresh_hands.call_deferred()
 	Game.chain_changed.connect(_on_chain)
+	Game.earned.connect(func(amount: float, _w): _pop(_money, 1.04 + 0.05 * clampf(log(1.0 + amount) / 12.0, 0.0, 1.0) * 4.0))
 	_refresh()
 	_district()
 
 
-func _place(c: Control, preset: Control.LayoutPreset, offset: Vector2) -> void:
-	_root.add_child(c)
+func _place(c: Control, preset: Control.LayoutPreset, offset: Vector2, on: Control = _root) -> void:
+	on.add_child(c)
 	c.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE)
 	c.grow_horizontal = Control.GROW_DIRECTION_BOTH if preset in [Control.PRESET_CENTER_TOP, Control.PRESET_CENTER, Control.PRESET_CENTER_BOTTOM] \
 			else Control.GROW_DIRECTION_BEGIN if preset in [Control.PRESET_TOP_RIGHT, Control.PRESET_BOTTOM_RIGHT] else Control.GROW_DIRECTION_END
@@ -94,6 +110,9 @@ func _top() -> void:
 	_strength = SiteTheme.label("", 14, SiteTheme.DIM)
 	a.add_child(_strength)
 	_place(left, Control.PRESET_TOP_LEFT, Vector2(22, 20))
+
+	_surge = SurgePanel.new()
+	_place(_surge, Control.PRESET_TOP_LEFT, Vector2(22, 124))
 
 	var mid := SiteTheme.plate()
 	var b := VBoxContainer.new()
@@ -114,11 +133,17 @@ func _top() -> void:
 	var c := VBoxContainer.new()
 	c.add_theme_constant_override("separation", 0)
 	right.add_child(c)
-	var t := SiteTheme.label("City", 14, SiteTheme.DIM)
+	var t := SiteTheme.label(Career.city_name(Game.session.career.city), 14, SiteTheme.DIM)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	c.add_child(t)
 	_standing = SiteTheme.label("", 20)
 	c.add_child(_standing)
+	_machines = SiteTheme.label("", 14, SiteTheme.YELLOW)
+	_machines.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	c.add_child(_machines)
+	_machines_bar = SiteTheme.bar(60, 4)
+	c.add_child(_machines_bar)
+	_at_work()
 	_place(right, Control.PRESET_TOP_RIGHT, Vector2(-22, 20))
 
 
@@ -139,7 +164,7 @@ func _tag_box() -> void:
 	col.add_child(_tag_line)
 	_tag_bar = SiteTheme.bar(150, 6)
 	col.add_child(_tag_bar)
-	_root.add_child(_tag)
+	_centre.add_child(_tag)
 	_tag.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 	_tag.offset_left = 54
 	_tag.offset_top = 22
@@ -155,19 +180,19 @@ func _middle() -> void:
 	s.set_border_width_all(1)
 	dot.add_theme_stylebox_override("panel", s)
 	dot.custom_minimum_size = Vector2(6, 6)
-	_place(dot, Control.PRESET_CENTER, Vector2.ZERO)
+	_place(dot, Control.PRESET_CENTER, Vector2.ZERO, _centre)
 	_wind_bar = SiteTheme.bar(90, 6)
 	_wind_bar.visible = false
-	_place(_wind_bar, Control.PRESET_CENTER, Vector2(0, 26))
+	_place(_wind_bar, Control.PRESET_CENTER, Vector2(0, 26), _centre)
 	_rounds = SiteTheme.label("", 20)
 	_rounds.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_rounds.add_theme_constant_override("outline_size", 8)
 	_rounds.add_theme_color_override("font_outline_color", Color(0.1, 0.12, 0.18, 0.9))
-	_place(_rounds, Control.PRESET_BOTTOM_RIGHT, Vector2(-26, -26))
+	_place(_rounds, Control.PRESET_BOTTOM_RIGHT, Vector2(-26, -26), _centre)
 	_chain = SiteTheme.label("", 22)
 	_chain.add_theme_constant_override("outline_size", 6)
 	_chain.add_theme_color_override("font_outline_color", Color(0.1, 0.12, 0.18, 0.8))
-	_place(_chain, Control.PRESET_CENTER, Vector2(0, 120))
+	_place(_chain, Control.PRESET_CENTER, Vector2(0, 120), _centre)
 	_count = SiteTheme.label("", 54, SiteTheme.YELLOW)
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_count.add_theme_constant_override("outline_size", 12)
@@ -178,12 +203,12 @@ func _middle() -> void:
 	_survey_plate = SiteTheme.plate(10)
 	_survey_plate.visible = false
 	_survey_plate.add_child(_survey_tag)
-	_place(_survey_plate, Control.PRESET_CENTER_TOP, Vector2(0, 104))
+	_place(_survey_plate, Control.PRESET_CENTER_TOP, Vector2(0, 104), _centre)
 	_card = SiteTheme.plate(20)
 	_card_col = VBoxContainer.new()
 	_card.add_child(_card_col)
 	_card.visible = false
-	_place(_card, Control.PRESET_TOP_RIGHT, Vector2(-22, 116))
+	_place(_card, Control.PRESET_TOP_RIGHT, Vector2(-22, 142))
 
 
 func _bottom() -> void:
@@ -191,6 +216,7 @@ func _bottom() -> void:
 	col.alignment = BoxContainer.ALIGNMENT_END
 	col.add_theme_constant_override("separation", 12)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_low = col
 	_root.add_child(col)
 	col.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	col.offset_top = -300
@@ -216,8 +242,22 @@ func _bottom() -> void:
 	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_tools = HBoxContainer.new()
 	_tools.add_theme_constant_override("separation", 6)
+	_rack_plate = holder
 	holder.add_child(_tools)
 	col.add_child(holder)
+
+
+## Makes room for a page of the clipboard: "" when there's none open.
+func make_room(page: String) -> void:
+	var side := "" if page == "" else Clipboard.side_of(page)
+	rails.mark(page)
+	_centre.visible = page == ""
+	_rack_plate.visible = page == ""
+	_surge.visible = side != "left"
+	_card.modulate.a = 0.0 if side == "right" else 1.0
+	var taken := Rails.EDGE + Rails.WIDTH + Clipboard.WIDTH + 20.0
+	_low.offset_left = taken if side == "left" else 0.0
+	_low.offset_right = -taken if side == "right" else 0.0
 
 
 # --- Keeping it up to date ------------------------------------------------------
@@ -251,16 +291,29 @@ func _rack() -> void:
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", SiteTheme.box(SiteTheme.YELLOW if held else SiteTheme.PLATE_LIGHT if owned else Color(SiteTheme.PLATE_LIGHT, 0.4), 8, 14))
 		p.custom_minimum_size = Vector2(108, 0)
-		var l := SiteTheme.label(t.name if owned else "%s\n%s" % [t.name, Rules.money(t.price)], 13, SiteTheme.NAVY if held else SiteTheme.TEXT if owned else SiteTheme.DIM)
+		var l := SiteTheme.label(t.name if owned else "%s\n%s" % [t.name, Num.price(Game.progress.tool_price(t.id))], 13, SiteTheme.NAVY if held else SiteTheme.TEXT if owned else SiteTheme.DIM)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		p.add_child(l)
 		_tools.add_child(p)
 
 
+## What the machines make, and how far through a building they are.
+func _at_work() -> void:
+	var some := Game.progress.machines_owned() > 0
+	_machines.visible = some
+	_machines_bar.visible = some
+	if some:
+		_machines.text = "Machines %s a minute" % Num.money(Game.progress.machine_pay() * 60.0)
+		_machines_bar.value = Game.session.work_share()
+
+
 func _district() -> void:
 	var done := Game.city.district_done(Game.progress.place)
-	_bar.value = done
+	if is_inside_tree() and done > _bar.value:
+		create_tween().tween_property(_bar, "value", done, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	else:
+		_bar.value = done
 	_percent.text = ("%.1f%% down" if done < 0.1 else "%.0f%% down") % (done * 100.0)
 	_standing.text = "%d / %d standing" % [Game.city.standing(), Game.city.lots.size()]
 
@@ -271,7 +324,7 @@ func _process(delta: float) -> void:
 	_shown_money = lerpf(_shown_money, Game.progress.money, minf(1.0, delta * 10.0))
 	if absf(_shown_money - Game.progress.money) < 0.6:
 		_shown_money = Game.progress.money
-	_money.text = Rules.money(_shown_money)
+	_money.text = Num.money(_shown_money)
 	_bounce_for -= delta
 	if _dot_for > 0.0:
 		_dot_for -= delta
@@ -289,22 +342,27 @@ func _process(delta: float) -> void:
 	if _since > 0.5:
 		_since = 0.0
 		_district()
+		_at_work()
 		_hints()
 
 
 func _hints() -> void:
 	var p := Game.progress
-	(_prompt.get_parent() as Control).visible = site != null and site.at_van()
+	(_prompt.get_parent() as Control).visible = site != null and site.at_van() and _centre.visible
 	_prompt.set_action("use", "Hand in what they asked for" if p.letters.values().has("pocket") else "Tools for sale")
 	var show := ""
-	if p.broken.is_empty():
+	if p.broken.is_empty() and Game.session.career.city == 1:
 		show = "swing" if site.nearest_house(site.player.global_position) and site.distance_to(site.nearest_house(site.player.global_position), site.player.global_position) < 0.5 else "move"
-	elif p.level("strength") == 0 and p.money >= 10.0:
+	elif p.level("strength") == 0 and p.money >= p.upgrade_price("strength"):
 		show = "clipboard"
-	elif p.tools.size() == 1 and p.money >= 150.0:
+	elif p.tools.size() == 1 and p.money >= p.tool_price("work_gloves"):
 		show = "van"
 	elif _wanted():
 		show = "keepsake"
+	elif p.plans.is_empty() and p.money >= p.plan_price("proper_boots") * 2.0:
+		show = "plans"
+	elif p.machines.is_empty() and p.money >= p.machine_price("labourer"):
+		show = "machines"
 	elif not site.player.charges.placed.is_empty():
 		show = "set_off"
 	elif site.player.carry.full():
@@ -313,7 +371,7 @@ func _hints() -> void:
 		show = "lift" if int(p.notes.get("threw", 0)) < 3 else ""
 	elif _needs_heavy() and int(p.notes.get("heavy", 0)) < 3:
 		show = "heavy"
-	(_hint.get_parent() as Control).visible = show != "" and not (_prompt.get_parent() as Control).visible
+	(_hint.get_parent() as Control).visible = show != "" and _centre.visible and not (_prompt.get_parent() as Control).visible
 	for h: Array in HINTS:
 		if h[0] == show:
 			_hint.set_action(h[1], h[2])
@@ -340,7 +398,7 @@ func refresh_hands() -> void:
 	var p := site.player
 	_rounds.text = "" if not p.armed() else "%d / %d" % [p.rounds_left(), Player.MAGS[Game.progress.held]] if p._reloading <= 0.0 else "Reloading"
 	if Player.BAGS.has(Game.progress.held):
-		_rounds.text = "%d placed    %d / %d" % [p.charges.placed.size(), p.charges_left(), Player.BAGS[Game.progress.held]]
+		_rounds.text = "%d placed    %d / %d" % [p.charges.placed.size(), p.charges_left(), p.bag_size()]
 	_rounds.reset_size()
 	_rounds.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 26)
 	_rounds.position.y -= 56    # Clear of a full rack.
@@ -371,7 +429,8 @@ func _tag_text() -> void:
 		return
 	if _target.has_meta("protected"):
 		_tag.visible = true
-		_set_tag("Stays", "The trees and the fence round the site stay", SiteTheme.DIM, -1.0)
+		var why_not: Variant = _target.get_meta("protected")
+		_set_tag("Stays", why_not if why_not is String else "The trees and the fence round the site stay", SiteTheme.DIM, -1.0)
 		return
 	var house: House = _target.get_meta("house")
 	var row := house.row_of(_target)
@@ -387,7 +446,7 @@ func _tag_text() -> void:
 	var name := house.name_of(_target)
 	var health := house.health(_target)
 	if why == "":
-		var worth: String = "" if row.value == 0 or row.building else Rules.money(row.value * (1.0 + 0.08 * Game.progress.level("salvage_rate"))) + "  "
+		var worth: String = "" if row.value == 0 or row.building else Num.money(Game.progress.worth(row.value, 1.0, false, Game.progress.tool().gun)) + "  "
 		_set_tag(name, worth + str(row.material).capitalize(), SiteTheme.GREEN, health if health < 1.0 else -1.0)
 	else:
 		var need := "Needs Strength %d" % int(row.strength)
@@ -422,8 +481,21 @@ func show_bounce(_row: Dictionary, _why: String) -> void:
 		t.tween_property(_tag, "position:x", home.x + x, 0.04)
 
 
+## A quick swell. One at a time for each thing, so a run of them can't pile up.
+func _pop(what: Control, to: float) -> void:
+	if what.has_meta("pop"):
+		(what.get_meta("pop") as Tween).kill()
+	what.pivot_offset = Vector2(0.0 if what == _money else what.size.x / 2, what.size.y / 2)
+	what.scale = Vector2.ONE * to
+	var t := what.create_tween()
+	t.tween_property(what, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	what.set_meta("pop", t)
+
+
 func _on_chain(chain: float) -> void:
 	_chain.text = "Chain x%.2f" % chain if chain > 1.04 else ""
+	if chain > 1.04:
+		_pop(_chain, 1.0 + 0.16 * chain)
 
 
 func say(who: String, text: String) -> void:
@@ -442,7 +514,7 @@ func show_survey(on: bool) -> void:
 		var h := site.nearest_house(site.player.global_position)
 		if h and h.is_open:
 			_survey_tag.text = "%s   %s left inside\nTake %d more of the yellow supports to bring it down" % [h.lot.building.name,
-				Rules.money(h.lot.inside_left()), h.structure.needed() - h.structure.lost()]
+				Num.money(Game.progress.worth(h.lot.inside_left())), h.structure.needed() - h.structure.lost()]
 	_survey_plate.visible = _survey_tag.text != ""
 	_survey_plate.reset_size()
 
@@ -451,8 +523,8 @@ func show_collapse(h: House, r: Dictionary) -> void:
 	for c in _card_col.get_children():
 		c.queue_free()
 	_card_col.add_child(SiteTheme.label("%s %d is down" % [h.lot.building.name, h.lot.number + 1], 20, SiteTheme.YELLOW))
-	for line: Array in [["The building", Rules.money(r.shell) + ("  tidy, +25%" if r.tidy else "")], ["Broken by hand", "%d things" % r.stripped],
-			["Buried with it", "%d things, %s" % [r.buried, Rules.money(r.buried_pay)]]]:
+	for line: Array in [["The building", Num.money(r.shell) + ("  tidy, +%d%%" % roundi(float(Game.progress.boosts().tidy) * 100.0) if r.tidy else "")], ["Broken by hand", "%s things" % Num.count(r.stripped)],
+			["Buried with it", "%s things, %s" % [Num.count(r.buried), Num.money(r.buried_pay)]]]:
 		var row := HBoxContainer.new()
 		var a := SiteTheme.label(line[0], 17, SiteTheme.DIM, false)
 		a.custom_minimum_size.x = 150

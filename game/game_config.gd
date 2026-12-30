@@ -24,12 +24,17 @@ const SETTING_DEFAULTS := {
 		"scheme": OnlineServer.SCHEME,
 		"server_key": OnlineServer.SERVER_KEY,
 	},
+	"video": {
+		"quality": Quality.HIGH,
+	},
 	"play": {
 		"invert_look": false,
 		"mouse_sensitivity": 0.25,
 		"stick_sensitivity": 2.0,
 		# Lean gently towards the nearest thing you can break.
 		"aim_help": true,
+		"hit_numbers": true,
+		"numbers": Num.SHORT,
 		# Comfort: all off or calm unless you ask for them.
 		"bob": 0.0,
 		"shake": 0.0,
@@ -60,6 +65,10 @@ const ACTIONS := {
 	"tool_1": ["key:1"], "tool_2": ["key:2"], "tool_3": ["key:3"], "tool_4": ["key:4"], "tool_5": ["key:5"],
 	"tool_6": ["key:6"], "tool_7": ["key:7"], "tool_8": ["key:8"], "tool_9": ["key:9"],
 	"clipboard": ["key:Tab", "joy:back"],
+	# A page of the clipboard each: see Clipboard.PAGES.
+	"page_me": ["key:U"], "page_tools": ["key:T"], "page_machines": ["key:V"], "page_plans": ["key:L"], "page_notes": ["key:N"], "page_map": ["key:M"],
+	"page_name": ["key:P"], "page_awards": ["key:K"], "page_settings": ["key:O"],
+	"buy_amount": ["key:B", "joy:x"],
 	"pause": ["key:Escape", "joy:start"],
 }
 

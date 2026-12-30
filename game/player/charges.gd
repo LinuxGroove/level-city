@@ -76,7 +76,7 @@ func _blast(c: Dictionary) -> void:
 		if b in found or not b.has_meta("house"):
 			continue
 		var house: House = b.get_meta("house")
-		if house.can_hit(b) and not house.falling and Rules.blocked_by(tool, house.row_of(b), Game.progress.level("strength")) == "":
+		if house.can_hit(b) and not house.falling and Rules.blocked_by(tool, house.row_of(b), Game.progress.muscle()) == "":
 			found.append(b)
 	# What it's stuck to first, then whatever's nearest.
 	var how := func(b: Node3D) -> float: return -1.0 if is_instance_valid(c.body) and b == c.body else b.global_position.distance_squared_to(at)

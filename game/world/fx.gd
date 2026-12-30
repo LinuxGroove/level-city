@@ -12,6 +12,15 @@ const SOUNDS := {
 	"step_wood": ["footstep_wood"], "step_concrete": ["footstep_concrete"], "step_grass": ["footstep_grass"],
 }
 const PLAYERS := 14
+## Numbers in the air at once. The oldest gives way.
+const NUMBERS := 36
+## What flies off each material when it's hit: colour, how it shines (sparks
+## bloom), how many, how big.
+const CHIPS := {
+	"glass": ["d6f0f5", 0.0, 16, 0.6], "ceramic": ["efe9dc", 0.0, 14, 0.7], "wood": ["b07d4c", 0.0, 14, 0.9], "metal": ["ffb45a", 5.0, 18, 0.45],
+	"brick": ["a5563d", 0.0, 18, 1.0], "plaster": ["ddd2bd", 0.0, 14, 0.9], "paper": ["efe6d2", 0.0, 12, 1.1], "cheer": ["ffc42e", 1.6, 34, 0.9],
+}
+const CHIP_SETS := 14
 
 static var at: Fx
 static var _files := {}
@@ -20,6 +29,10 @@ var _players: Array[AudioStreamPlayer3D] = []
 var _next := 0
 var _dust: Array[GPUParticles3D] = []
 var _next_dust := 0
+var _chips: Array[GPUParticles3D] = []
+var _next_chips := 0
+var _numbers: Array[Dictionary] = []
+var _next_number := 0
 var _sparks: GPUParticles3D
 
 
@@ -44,6 +57,12 @@ func _ready() -> void:
 		var d := _make_dust()
 		add_child(d)
 		_dust.append(d)
+	for i in CHIP_SETS:
+		var c := _make_chips()
+		add_child(c)
+		_chips.append(c)
+	for i in NUMBERS:
+		_numbers.append({"label": _make_number(), "age": INF, "life": 1.0, "from": Vector3.ZERO, "way": Vector3.ZERO, "size": 1.0})
 	_sparks = _make_sparks()
 	add_child(_sparks)
 
@@ -117,23 +136,125 @@ func flash(where: Vector3) -> void:
 
 
 func money(where: Vector3, amount: float, clean: bool, chain: float) -> void:
+	_number(where, "+" + Num.money(amount) + ("  clean break!" if clean else ""), Color("ffe27a") if clean else Color("ffc42e"),
+		1.35 if clean else 1.0 + 0.25 * (chain - 1.0), 0.95, Vector3(randf_range(-0.1, 0.1), 0.6, randf_range(-0.1, 0.1)))
+
+
+## What a hit took off something that's still standing.
+func damage(where: Vector3, amount: float) -> void:
+	if amount < 0.5 or not LGSettings.get_value("play", "hit_numbers", true):
+		return
+	var text := Num.count(maxf(1.0, amount))
+	_number(where, text, Color("fff6e6"), 0.72, 0.6, Vector3(randf_range(-0.35, 0.35), 0.38, randf_range(-0.35, 0.35)))
+
+
+func _number(where: Vector3, text: String, colour: Color, size: float, life: float, way: Vector3) -> void:
+	var n := _numbers[_next_number]
+	_next_number = (_next_number + 1) % NUMBERS
+	n.age = 0.0
+	n.life = life
+	n.from = where + Vector3(0, 0.12, 0)
+	n.way = way
+	n.size = size
+	var l: Label3D = n.label
+	l.text = text
+	l.modulate = colour
+	l.visible = true
+
+
+## Pops up a little too big, settles, rises and fades.
+func _process(delta: float) -> void:
+	for n in _numbers:
+		if n.age > n.life:
+			continue
+		n.age += delta
+		var l: Label3D = n.label
+		var k: float = clampf(n.age / n.life, 0.0, 1.0)
+		l.visible = k < 1.0
+		l.global_position = n.from + n.way * (1.0 - (1.0 - k) * (1.0 - k))
+		l.pixel_size = 0.0022 * n.size * (1.0 + 0.5 * exp(-n.age * 16.0) - 0.85 * exp(-n.age * 55.0))
+		var fade := clampf((1.0 - k) / 0.35, 0.0, 1.0)
+		l.modulate.a = fade
+		l.outline_modulate.a = 0.9 * fade
+
+
+func _make_number() -> Label3D:
 	var l := Label3D.new()
-	l.text = "+" + Rules.money(amount) + ("  clean break!" if clean else "")
 	l.font = SiteTheme.sign_font
 	l.font_size = 40
 	l.outline_size = 10
-	l.pixel_size = 0.0022 * (1.35 if clean else 1.0 + 0.25 * (chain - 1.0))
-	l.modulate = Color("ffe27a") if clean else Color("ffc42e")
 	l.outline_modulate = Color(0.08, 0.09, 0.14, 0.9)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
+	l.visible = false
+	l.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(l)
-	l.global_position = where + Vector3(randf_range(-0.1, 0.1), 0.12, randf_range(-0.1, 0.1))
-	var t := l.create_tween().set_parallel()
-	t.tween_property(l, "position:y", l.position.y + 0.55, 0.9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	t.tween_property(l, "modulate:a", 0.0, 0.35).set_delay(0.55)
-	t.tween_property(l, "outline_modulate:a", 0.0, 0.35).set_delay(0.55)
-	t.chain().tween_callback(l.queue_free)
+	return l
+
+
+## Splinters, shards or sparks, by the catalogue's material. "cheer" is for good news.
+func chips(where: Vector3, material: String, size := 1.0) -> void:
+	var c: Array = CHIPS[material if CHIPS.has(material) else sound_for(material) if CHIPS.has(sound_for(material)) else "wood"]
+	var p := _chips[_next_chips]
+	_next_chips = (_next_chips + 1) % _chips.size()
+	p.global_position = where
+	p.amount_ratio = clampf(c[2] / float(p.amount) * minf(size, 1.0), 0.1, 1.0)
+	var m := p.process_material as ParticleProcessMaterial
+	m.scale_min = 0.5 * c[3]
+	m.scale_max = 1.3 * c[3] * maxf(1.0, size)
+	m.initial_velocity_max = 3.4 + size
+	m.emission_sphere_radius = 0.08 * size
+	var look := p.material_override as StandardMaterial3D
+	look.albedo_color = Color(c[0])
+	look.emission_enabled = c[1] > 0.0
+	look.emission = Color(c[0])
+	look.emission_energy_multiplier = c[1]
+	p.restart()
+
+
+func _make_chips() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = 34
+	p.lifetime = 0.8
+	p.one_shot = true
+	p.emitting = false
+	p.explosiveness = 0.97
+	p.local_coords = false
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visibility_aabb = AABB(Vector3.ONE * -5, Vector3.ONE * 10)
+	var m := ParticleProcessMaterial.new()
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	m.direction = Vector3.UP
+	m.spread = 85.0
+	m.initial_velocity_min = 1.0
+	m.gravity = Vector3(0, -9.8, 0)
+	m.particle_flag_align_y = true    # Point the way they fly.
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0, 1))
+	shrink.add_point(Vector2(0.6, 0.9))
+	shrink.add_point(Vector2(1, 0))
+	var st := CurveTexture.new()
+	st.curve = shrink
+	m.scale_curve = st
+	p.process_material = m
+	var chip := PrismMesh.new()
+	chip.size = Vector3(0.045, 0.06, 0.02)
+	p.draw_pass_1 = chip
+	var look := StandardMaterial3D.new()
+	look.roughness = 0.5
+	p.material_override = look
+	return p
+
+
+## Fades in by `by`, a share of its life, and out over the rest.
+static func fading(by: float) -> GradientTexture1D:
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0))
+	g.set_color(1, Color(1, 1, 1, 0))
+	g.add_point(by, Color.WHITE)
+	var t := GradientTexture1D.new()
+	t.gradient = g
+	return t
 
 
 func _make_sparks() -> GPUParticles3D:
@@ -181,21 +302,13 @@ func _make_dust() -> GPUParticles3D:
 	m.gravity = Vector3(0, 0.1, 0)
 	m.scale_min = 0.35
 	m.scale_max = 0.9
-	m.angle_min = -180
-	m.angle_max = 180
 	var grow := Curve.new()
 	grow.add_point(Vector2(0, 0.35))
 	grow.add_point(Vector2(1, 1))
 	var gt := CurveTexture.new()
 	gt.curve = grow
 	m.scale_curve = gt
-	var fade := Gradient.new()
-	fade.set_color(0, Color(1, 1, 1, 0.0))
-	fade.set_color(1, Color(1, 1, 1, 0.0))
-	fade.add_point(0.12, Color(1, 1, 1, 1))
-	var ft := GradientTexture1D.new()
-	ft.gradient = fade
-	m.color_ramp = ft
+	m.color_ramp = fading(0.12)
 	p.process_material = m
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE * 0.8

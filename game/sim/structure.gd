@@ -21,7 +21,7 @@ func _init(p_lot: Lot) -> void:
 
 
 func needed() -> int:
-	return ceili(supports.size() * GIVES_AT)
+	return maxi(1, ceili(supports.size() * GIVES_AT * lot.props))
 
 
 func lost() -> int:
@@ -38,9 +38,10 @@ func falls() -> bool:
 
 
 ## The damage each support takes: the shell's integrity shared between the
-## ones that have to go.
+## ones that would have to go without any perks: those take fewer walls, not
+## tougher ones.
 func panel_integrity() -> float:
-	return float(lot.building.integrity) / needed()
+	return float(lot.building.integrity) / ceili(supports.size() * GIVES_AT)
 
 
 ## Which way it leans, flat and in the house's own space; zero if evenly.

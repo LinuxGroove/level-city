@@ -40,7 +40,7 @@ func _ready() -> void:
 	add_child(_camera)
 	_camera.make_current()
 	for h in site.houses:
-		h.lot.cleared_at = minf(h.lot.cleared_at, Game.progress.played - Garden.TREES)
+		h.lot.cleared_at = minf(h.lot.cleared_at, maxf(0.0, Game.session.clock - Garden.TREES))
 		h._garden.refresh()
 	_put_up_sign()
 	_plate = ColorRect.new()
@@ -89,7 +89,7 @@ func _next() -> void:
 		_credits()
 		return
 	_left = TIME
-	_text.text = CAPTIONS[_at].replace("Saltmere", Game.city.name())
+	_text.text = CAPTIONS[_at].replace("Saltmere", Career.city_name(Game.session.career.city))
 	_text.modulate.a = 0.0
 	create_tween().tween_property(_text, "modulate:a", 1.0, 0.5)
 
@@ -137,7 +137,7 @@ func _input(event: InputEvent) -> void:
 ## What the credits say, as [text, size, colour].
 static func lines() -> Array:
 	var p := Game.progress
-	var out := [[GameConfig.TITLE, 64, SiteTheme.YELLOW], ["%s, taken down by hand" % Game.city.name(), 22, SiteTheme.TEXT], ["", 30, SiteTheme.TEXT],
+	var out := [[GameConfig.TITLE, 64, SiteTheme.YELLOW], ["%s, taken down by hand" % Career.city_name(Game.session.career.city), 22, SiteTheme.TEXT], ["", 30, SiteTheme.TEXT],
 		["Sent up the hill", 26, SiteTheme.YELLOW]]
 	for k in Letters.ALL.size():
 		if Letters.keepsake(k) != "" and p.state_of(k) == "done":
@@ -148,16 +148,11 @@ static func lines() -> Array:
 		broken += int(p.broken[id]) if not Catalog.thing(id).building else 0
 	var hours := int(p.played / 3600.0)
 	out.append_array([["", 30, SiteTheme.TEXT], ["The job", 26, SiteTheme.YELLOW], ["%d buildings" % Game.city.lots.size(), 21, SiteTheme.TEXT],
-		["%s things broken by hand" % _commas(broken), 21, SiteTheme.TEXT], ["%s earned" % Rules.money(p.earned), 21, SiteTheme.TEXT],
+		["%s things broken by hand" % Num.count(broken), 21, SiteTheme.TEXT], ["%s earned" % Num.money(p.earned), 21, SiteTheme.TEXT],
 		["Best chain x%.2f" % p.best_chain, 21, SiteTheme.TEXT], ["%d h %02d min" % [hours, int(p.played / 60.0) % 60], 21, SiteTheme.TEXT], ["", 30, SiteTheme.TEXT],
 		["Models and animation", 26, SiteTheme.YELLOW], ["Quaternius", 21, SiteTheme.TEXT], ["Kenney", 21, SiteTheme.TEXT],
 		["", 12, SiteTheme.TEXT], ["Made with Godot by LinuxGroove", 21, SiteTheme.TEXT], ["", 60, SiteTheme.TEXT], ["No trees were harmed.", 21, SiteTheme.DIM]])
 	return out
-
-
-static func _commas(n: int) -> String:
-	var s := str(n)
-	return s.left(-3) + "," + s.right(3) if s.length() > 3 else s
 
 
 func _credits() -> void:
@@ -187,7 +182,6 @@ func _offer() -> void:
 	_text.visible = false
 	_plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_plate.color = Color(SiteTheme.NAVY, 0.72)
-	Game.earn_reputation()
 	var centre := CenterContainer.new()
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(centre)
@@ -202,38 +196,21 @@ func _offer() -> void:
 
 
 func _fill() -> void:
-	for c in _col.get_children():
-		_col.remove_child(c)
-		c.queue_free()
-	var p := Game.progress
-	var next: String = City.NAMES[(Game.city.number + 1) % City.NAMES.size()]
+	var s := Game.session
 	_col.add_child(SiteTheme.label("Dot:  There's another one.", 28, SiteTheme.YELLOW))
-	var t := SiteTheme.label("%s, along the coast. Same mine, same trouble. Everything there costs more and pays more. You start with your hands again, and whatever your reputation gets you." % next, 18, SiteTheme.TEXT, false)
-	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	t.custom_minimum_size.x = 640
-	_col.add_child(t)
-	_col.add_child(SiteTheme.label("Reputation  %d" % p.reputation, 20, SiteTheme.YELLOW))
-	for id: String in Progress.PERKS:
-		var perk: Array = Progress.PERKS[id]
-		var b := LGUi.button("%s   ·   %s" % [perk[0], "yours" if p.perks.has(id) else str(perk[1])], _take.bind(id), 640)
-		b.disabled = p.perks.has(id) or p.reputation < int(perk[1])
-		_col.add_child(b)
+	var next := Career.city_name(s.career.city + 1)
+	for line: String in ["%s, along the coast. Same mine, same trouble. Everything there costs more and pays more, and its walls are a little tougher." % next,
+			"You start with your hands again, and whatever your name gets you. Finishing here is worth %s reputation." % Num.count(s.points_now())]:
+		var t := SiteTheme.label(line, 18, SiteTheme.TEXT, false)
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.custom_minimum_size.x = 640
+		_col.add_child(t)
 	_col.add_child(Control.new())
-	_col.add_child(LGUi.button("Go to %s" % next, _go, 640))
+	var go := LGUi.button("Sign for %s" % next, site.sign_contract, 640)
+	go.disabled = not s.can_sign()
+	_col.add_child(go)
 	_col.add_child(LGUi.button("Stay here a while", _stay, 640))
 	LGUi.focus_first(_col)
-
-
-func _take(id: String) -> void:
-	if Game.progress.buy_perk(id):
-		Game.save_game()
-		_fill()
-
-
-func _go() -> void:
-	Game.next_city()
-	site.leaving = true
-	LGScenes.change_scene("res://game/world/site.tscn")
 
 
 func _stay() -> void:

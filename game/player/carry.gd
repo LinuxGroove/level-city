@@ -105,7 +105,7 @@ func put_down() -> bool:
 	var space := get_world_3d().direct_space_state
 	var mask := Layers.WORLD | Layers.STRUCTURE | Layers.THINGS
 	var eye := global_position
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye - global_basis.z * Player.REACH, mask))
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye - global_basis.z * Player.REACH * float(Game.progress.boosts().reach), mask))
 	if hit.is_empty() or hit.normal.y < 0.7:
 		var flat := Vector3(-global_basis.z.x, 0, -global_basis.z.z).normalized()
 		var reach: float = 1.1 if hit.is_empty() else minf(1.1, Vector2(hit.position.x - eye.x, hit.position.z - eye.z).length() - 0.4)

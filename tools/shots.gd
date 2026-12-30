@@ -5,6 +5,7 @@ extends Node
 var _out := "user://shots"
 var _only := PackedStringArray()
 var site: Site
+var _quick := false        ## For what's over in a moment.
 
 
 func _ready() -> void:
@@ -31,6 +32,7 @@ func _ready() -> void:
 
 func _site() -> void:
 	Game.new_game()
+	Game.set_process(true)
 	Game.progress.notes = {"opening": true, "dot_start": true}
 	site = Site.new()
 	add_child(site)
@@ -49,9 +51,10 @@ func _frames(n: int) -> void:
 
 func _save(name: String) -> void:
 	RenderingServer.render_loop_enabled = true
-	for i in 9:    # A reflection probe takes a few frames to look round.
+	for i in 2 if _quick else 9:    # A reflection probe takes a few frames to look round.
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(_out.path_join(name + ".png"))
+	_quick = false
 	print("saved ", name)
 
 
@@ -71,7 +74,7 @@ func _kit(tools: Array, held: String, strength := 0, money := 0.0) -> void:
 	Game.progress.levels["strength"] = strength
 	Game.progress.money = money
 	Game.progress.hold(held)
-	Game.progress.changed.emit()
+	Game.progress_changed.emit()
 
 
 func shot_street() -> void:
@@ -144,7 +147,7 @@ func _drop(wait: int) -> void:
 	var h := site.houses[0]
 	for i: int in h.structure.supports.slice(0, h.structure.needed()):
 		h.take_out(i)
-	await _frames(int(House.COUNTDOWN * 60) + wait)
+	await _frames(int(Session.COUNTDOWN * 60) + wait)
 
 
 func shot_falling() -> void:
@@ -163,10 +166,10 @@ func shot_greened() -> void:
 	for i in 6:
 		site.houses[i * 2].lot.down = true
 		site.houses[i * 2].lot.cleared_at = [-2000.0, -100.0, -700.0][i % 3]
-		Game.progress.played = 1.0
+		Game.session.clock = 1.0
 		site.houses[i * 2].lot.cleared_at = 0.0
 		site.houses[i * 2].queue_free()
-	Game.progress.played = 5000.0
+	Game.session.clock = 5000.0
 	for i in 6:
 		var lot := site.houses[i * 2].lot
 		lot.cleared_at = 5000.0 - [2000.0, 100.0, 700.0][i % 3]
@@ -183,7 +186,7 @@ func shot_clipboard() -> void:
 	site.player.global_position = site.van.global_position + Vector3(0, 0.3, 3)
 	site.player.face(site.van.global_position + Vector3.UP)
 	await _frames(5)
-	site.open_clipboard("me")
+	site.clipboard.open("me")
 	await _frames(5)
 
 
@@ -212,6 +215,12 @@ func shot_dustcloud() -> void:
 		Fx.at.dust(site.houses[0].global_transform * Vector3(randf_range(-5, 5), randf_range(0.5, 3.0), randf_range(-7, 7)), 7.0, Color("cdbda8"))
 	for i in 6:
 		await RenderingServer.frame_post_draw
+
+
+func shot_save() -> void:
+	await shot_title()
+	(get_child(get_child_count() - 1) as Node).show_save()
+	await _frames(5)
 
 
 func shot_title() -> void:
@@ -405,8 +414,6 @@ func shot_tool_ball() -> void:
 
 
 func shot_people() -> void:
-	Game.progress.levels["crew"] = 5
-	Game.progress.changed.emit()
 	site.player.global_position = site.van.global_transform * Vector3(-6.5, 0.1, 0.8)
 	site.player.face(site.van.global_transform * Vector3(-1.5, 1.2, 0.0))
 	await _frames(40)
@@ -443,7 +450,7 @@ func shot_ending() -> void:
 	await _ended(1)
 
 
-func shot_sign() -> void:
+func shot_hill_sign() -> void:
 	await _ended(3)
 
 
@@ -519,7 +526,7 @@ func shot_rowmap() -> void:
 	Game.progress.levels["crew"] = 1
 	for i: int in [0, 1, 5]:
 		Game.city.in_district(1)[i].down = true
-	site.open_clipboard("map")
+	site.clipboard.open("map")
 	await _frames(5)
 
 
@@ -528,6 +535,263 @@ func shot_rowtools() -> void:
 	site.player.global_position = site.van.global_position + Vector3(0, 0.3, 3)
 	site.clipboard.open("tools")
 	await _frames(5)
+
+
+# --- How the place changes ------------------------------------------------------
+
+## The district with this many buildings down, and what goes with it.
+func _progressed(place: int, down: int, crew: int) -> void:
+	site.queue_free()
+	await get_tree().process_frame
+	Game.new_game()
+	Game.progress.notes = {"opening": true, "dot_start": true, "dot_market": true}
+	Game.progress.district = place
+	Game.progress.place = place
+	Game.progress.levels = {"crew": crew, "strength": 10}
+	Game.progress.broken = {"mug": down * 40}
+	Game.session.clock = 9000.0
+	var lots := Game.city.in_district(place)
+	for i in down:
+		var lot := lots[(i * 7) % lots.size()]
+		lot.down = true
+		lot.cleared_at = 9000.0 - [2000.0, 300.0, 900.0, 20.0][i % 4]
+	site = Site.new()
+	add_child(site)
+	await _frames(12)
+
+
+func _above(at: Vector3, yaw: float, pitch: float, away: float) -> void:
+	site.look_from_above()
+	site.overlook.camera.drifts = false
+	site.overlook.camera.start(at, yaw, pitch, away)
+	await _frames(6)
+
+
+func shot_above_early() -> void:
+	await _above(Vector3(-20, 0, 40), -0.6, 0.45, 105)
+
+
+func shot_above_late() -> void:
+	await _progressed(0, 45, 8)
+	await _above(Vector3(-20, 0, 40), -0.6, 0.45, 105)
+
+
+func shot_depot_early() -> void:
+	await _above(Vector3(-70, 0, 24), 1.2, 0.32, 30)
+
+
+func shot_depot_late() -> void:
+	await _progressed(0, 52, 8)
+	await _above(Vector3(-70, 0, 24), 1.2, 0.32, 30)
+
+
+func shot_crew() -> void:
+	await _progressed(0, 52, 8)
+	site.player.global_position = Vector3(-65.0, 0.1, 22)
+	site.player.face(Vector3(-71, 1.2, 18.5))
+	await _frames(20)
+
+
+func shot_hill() -> void:
+	await _progressed(0, 45, 8)
+	site.player.global_position = Vector3(-50, 0.1, 34)
+	site.player.face(Vector3(-520, 70, 330))
+	await _frames(5)
+
+
+## Drawn as it happens, since particles only move when they're drawn.
+func shot_hit() -> void:
+	_kit(["work_gloves", "axe", "pickaxe", "sledgehammer"], "sledgehammer", 6, 4182)
+	await _stand(Vector3(-2.3, 0.1, -3.9), Vector3(-2.4, 0.95, -5.1), 10)
+	RenderingServer.render_loop_enabled = true
+	for i in 3:
+		site.player.swing()
+		await _drawn(4)
+	_quick = true
+
+
+func shot_sparks() -> void:
+	_kit(["work_gloves", "axe", "pickaxe", "sledgehammer"], "sledgehammer", 14, 4182)
+	await _stand(Vector3(3, 0.1, 16.5), Vector3(0, 2.0, 5), 10)
+	RenderingServer.render_loop_enabled = true
+	var i := 0
+	for kind: String in ["metal", "glass", "wood", "cheer"]:
+		Fx.at.chips(site.player.camera.global_transform * Vector3(-1.2 + 0.8 * i, 0.2, -2.0), kind, 1.0)
+		i += 1
+		Fx.at.damage(site.player.camera.global_transform * Vector3(-1.6 + 0.8 * i, 0.1, -2.0), 9.0 * i * i)
+	_quick = true
+
+
+func _drawn(n: int) -> void:
+	for i in n:
+		await RenderingServer.frame_post_draw
+
+
+func shot_tuned() -> void:
+	_kit(["work_gloves", "axe", "pickaxe", "sledgehammer"], "sledgehammer", 14, 4182)
+	Game.progress.tools["sledgehammer"] = 4
+	Game.progress.tools["work_gloves"] = 2
+	Game.progress_changed.emit()
+	await _stand(Vector3(3, 0.1, 16.5), Vector3(0, 2.6, 5), 20)
+
+
+# --- Awards, reputation and surges ----------------------------------------------
+
+func _travelled() -> void:
+	await _progressed(1, 44, 3)
+	var c := Game.session.career
+	c.stats = {"things": 4307.0, "buildings": 104.0, "clean": 38.0, "full_chains": 21.0, "surges": 9.0, "jobs": 4.0, "earned": 41_200_000.0, "tools": 5.0, "kinds": 34.0, "districts": 1.0, "cities": 1.0}
+	c.city = 2
+	c.points = 7
+	c.perks = {"own_gloves": 1, "old_muscle": 2, "good_name": 2, "old_hands": 1}
+	Game.progress.money = 48_213_000.0
+	Game.session.check_awards()
+
+
+func shot_name() -> void:
+	await _travelled()
+	site.clipboard.open("name")
+	await _frames(4)
+
+
+func shot_name_more() -> void:
+	await shot_name()
+	site.clipboard._scroll.scroll_vertical = 330
+
+
+func shot_awards() -> void:
+	await _travelled()
+	site.clipboard.open("awards")
+	await _frames(4)
+
+
+func shot_sign() -> void:
+	await _travelled()
+	site.clipboard.open("sign")
+	await _frames(4)
+
+
+func shot_me_scientific() -> void:
+	await _travelled()
+	Num.style = Num.SCIENTIFIC
+	site.clipboard.open("me")
+	await _frames(4)
+
+
+func shot_surge() -> void:
+	Num.style = Num.SHORT
+	_kit(["work_gloves", "axe", "pickaxe", "sledgehammer"], "sledgehammer", 14, 4182)
+	await _stand(Vector3(3, 0.1, 16.5), Vector3(0, 2.0, 5), 10)
+	Game.session.surge.offer({"id": "material", "material": "ceramic", "count": 8, "seconds": 75.0})
+	Game.session.surge.job.done = 3
+	Game.session.surge.begin(20.0)
+	Game.awarded.emit(Catalog.awards()[1])
+	await _frames(6)
+
+
+# --- The glass --------------------------------------------------------------------
+
+## Somebody busy, with a sheet open and one of its cards picked out.
+func _sheet(page: String, card := "", scroll := 0) -> void:
+	await _stand(Vector3(3, 0.1, 16.5), Vector3(0, 2.0, 5), 10)
+	Game.session._took(5400.0)
+	Game.session.tick(200.0)
+	Game.session.surge.stop()
+	site.clipboard.open(page)
+	await _frames(4)
+	site.clipboard._scroll.scroll_vertical = scroll
+	for c: BuyCard in site.clipboard._cards:
+		if c.id == card:
+			c.button.grab_focus()
+	site.hud.rails.recount()
+	await get_tree().create_timer(0.4).timeout
+
+
+func shot_glass_hud() -> void:
+	Num.style = Num.SHORT
+	_kit(["work_gloves", "axe", "pickaxe"], "pickaxe", 9, 6182)
+	await _sheet("me")
+	site.clipboard.close()
+	await _frames(20)
+	site.hud.rails.recount()
+
+
+func shot_glass_upgrades() -> void:
+	_kit(["work_gloves", "axe", "pickaxe"], "pickaxe", 9, 6182)
+	await _sheet("me", "swing_speed")
+	site.clipboard._picker.pick(10)
+	await _frames(4)
+
+
+func shot_glass_tools() -> void:
+	_kit(["work_gloves", "axe", "pickaxe"], "pickaxe", 9, 26182)
+	await _sheet("tools", "sledgehammer")
+
+
+func shot_glass_name() -> void:
+	await _travelled()
+	await _sheet("name", "good_name", 90)
+
+
+func shot_glass_settings() -> void:
+	_kit(["work_gloves", "axe"], "axe", 5, 640)
+	await _sheet("settings")
+
+
+func shot_glass_low() -> void:
+	LGSettings.set_value("video", "quality", Quality.LOW, false)
+	_kit(["work_gloves", "axe"], "axe", 5, 640)
+	await _sheet("map")
+
+
+## A firm that's been going for a while.
+func _firm(kinds: Array, plans: Array, money := 2.4e6) -> void:
+	for i in kinds.size():
+		Game.progress.machines[kinds[i]] = 23 - i * 6
+	for id: String in plans:
+		Game.progress.plans[id] = true
+	_kit(["work_gloves", "axe", "pickaxe", "sledgehammer"], "sledgehammer", 18, money)
+	Game.session.yours = []
+	Game.session._on = null
+	Game.session.tick(0.1)
+	Game.progress.work = Game.session.working_on().worth() * 0.43
+	site.showing.refresh()
+
+
+func shot_glass_machines() -> void:
+	_firm(["labourer", "mini_digger", "skid_steer"], ["digger_hire", "skid_steers"], 90_000.0)
+	await _sheet("machines", "mini_digger")
+
+
+func shot_glass_plans() -> void:
+	_firm(["labourer", "mini_digger"], ["digger_hire", "proper_boots", "wider_swing"], 5_000.0)
+	await _sheet("plans", "site_office")
+
+
+func shot_machines_small() -> void:
+	await _at_work(["labourer", "mini_digger", "skid_steer"], 9.0)
+
+
+func shot_machines_middling() -> void:
+	await _at_work(["bulldozer", "crane_and_ball", "blasting_team"], 14.0)
+
+
+func shot_machines_big() -> void:
+	await _at_work(["high_reach_rig", "tower_eater"], 18.0)
+
+
+## Stands you in the road, watching them.
+func _at_work(kinds: Array, back: float) -> void:
+	Game.set_process(false)    # They'd be done with it before the picture was.
+	_firm(kinds, [])
+	Game.progress.work = 0.0
+	var h := site.houses[Game.session.working_on().number]
+	site.player.global_position = h.global_transform * Vector3(back * 0.35, 0.1, h.lot.get_plan().half.y + back)
+	site.set_process(false)
+	site.player.face(h.global_transform * Vector3(0, 2.6, h.lot.plan.half.y))
+	await _frames(25)
+	site.showing.refresh()
+	await _frames(20)
 
 
 ## Every model of the later districts side by side, to check their colours.

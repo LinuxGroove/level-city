@@ -90,10 +90,7 @@ static func label(text: String, size: int, colour := TEXT, sign := true) -> Labe
 
 
 static func plate(margin := 14) -> PanelContainer:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", box(PLATE, margin))
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return p
+	return Glass.make(margin)
 
 
 static func bar(width: float, height := 10.0, colour := YELLOW) -> ProgressBar:
